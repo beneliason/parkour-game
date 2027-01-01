@@ -16,19 +16,13 @@ const MAX_JUMPS    = 3;
 const avatar = new Image();
 avatar.src = 'avatar.png';
 
-// Source regions within avatar.png (the new spritesheet).
-// Row 1 (y=76-400):  RUN1-A, RUN1-B, RUN2-A, RUN2-B, JUMP-launch, JUMP-air, JUMP-fall
-// Row 2 (y=529-797): IDLE, LAND/STOP, CROUCH, CLIMB-A, CLIMB-B
-// topFrac = fraction of sh before the character's first visible pixel,
-// used to anchor the jump dots at a consistent distance above the head.
-const FRAMES = {
-  run:    { sx: 56,   sy: 76,  sw: 146, sh: 324, topFrac: 0.05, scale: 1 },
-  run2:   { sx: 429,  sy: 76,  sw: 159, sh: 324, topFrac: 0.05, scale: 1 },
-  jump_l: { sx: 846,  sy: 76,  sw: 179, sh: 324, topFrac: 0.02, scale: 1 },
-  jump:   { sx: 1067, sy: 46,  sw: 181, sh: 354, topFrac: 0.02, scale: 1 },
-  jump_f: { sx: 1293, sy: 76,  sw: 184, sh: 324, topFrac: 0.02, scale: 1 },
-  land:   { sx: 98,   sy: 529, sw: 150, sh: 268, topFrac: 0.02, scale: 268 / 324 },
-};
+// avatar.png is a grid of equal cells, built by tools/sprites/pack.py.
+// In every cell the body is centred and the ground is the bottom edge.
+const CELL_W = 160, CELL_H = 176, CELL_COLS = 4;
+const SPRITE_SCALE = 0.49; // cell pixels to game pixels
+const RUN_FRAMES = 8;
+const RUN_TICKS  = 4;      // steps each run frame is shown
+const FRAMES = { run: 0, jump_l: 8, jump: 9, jump_f: 10, land: 11 }; // cell numbers
 
 // ─── Input ───────────────────────────────────────────────────────────────────
 const keys = {};
@@ -50,14 +44,18 @@ function resizeCanvas() {
     w = vw;
     h = w / ratio;
   }
+  if (!isTouchDevice && w > canvas.width) { // never enlarge on desktop
+    w = canvas.width;
+    h = canvas.height;
+  }
   canvas.style.width  = Math.floor(w) + 'px';
   canvas.style.height = Math.floor(h) + 'px';
 }
 
-if (isTouchDevice) {
-  resizeCanvas();
-  window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
 
+if (isTouchDevice) {
   // Prevent scrolling / pull-to-refresh on the canvas and controls
   document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 
@@ -91,9 +89,7 @@ if (isTouchDevice) {
   btnJump.addEventListener('touchstart', e => {
     e.preventDefault();
     btnJump.classList.add('active');
-    if (gameState.phase === 'playing') player.jump();
-    // Also init music on first touch
-    music.init?.();
+    if (gameState.phase === 'playing' && !menuOpen) player.jump();
   }, { passive: false });
 
   btnJump.addEventListener('touchend', e => {
@@ -113,9 +109,6 @@ if (isTouchDevice) {
       loadLevel(0);
     }
   }, { passive: false });
-
-  // Init music on first touch anywhere
-  document.addEventListener('touchstart', () => { music.init?.(); }, { once: true });
 }
 
 // ─── Particles ───────────────────────────────────────────────────────────────
@@ -454,15 +447,40 @@ let platforms   = [];
 let spikes      = [];
 let checkpoints = [];
 let FINISH_X    = 0;
+let gameTime    = 0; // simulated seconds; drives moving platforms, never the wall clock
 
 const gameState = {
   level:      0,
   lives:      3,
   checkpoint: -1,        // index into checkpoints[] (-1 = none reached yet)
-  phase:      'playing', // 'playing' | 'levelComplete' | 'allDone'
+  phase:      'playing', // 'playing' | 'dying' | 'levelComplete' | 'allDone'
   phaseTimer: 0,
   cpFlash:    0,         // countdown frames for "Checkpoint!" flash text
   failCount:  0,         // game-overs on current level; 3 → back to Level 1
+};
+
+// ─── Saved progress ───────────────────────────────────────────────────────────
+// One number is saved: the furthest level reached, counting from 1.
+const PROGRESS_KEY = 'parkour.furthestLevel';
+
+const progress = {
+  furthest: 0, // index into LEVELS; still works for this visit if storage is blocked
+
+  load() {
+    try {
+      const saved = Number(localStorage.getItem(PROGRESS_KEY));
+      if (Number.isInteger(saved) && saved >= 1 && saved <= LEVELS.length) {
+        this.furthest = Math.max(this.furthest, saved - 1);
+      }
+    } catch { /* storage blocked */ }
+  },
+
+  unlock(index) {
+    this.load(); // another tab may have got further
+    if (index <= this.furthest || index >= LEVELS.length) return;
+    this.furthest = index;
+    try { localStorage.setItem(PROGRESS_KEY, index + 1); } catch { /* storage blocked */ }
+  },
 };
 
 function loadLevel(index) {
@@ -489,6 +507,7 @@ function loadLevel(index) {
       p.oy = p.y;
       p.dx = 0;
       p.dy = 0;
+      placeMovingPlatform(p);
     }
     if (p.type === 'crumble') {
       p.crumbleState = 'solid';
@@ -507,24 +526,24 @@ function loadLevel(index) {
   player.onGround  = false;
   player.finished  = false;
   player.runTimer  = 0;
-  player.runAlt    = false;
   camera.x         = 0;
   camera.y         = lvl.startY - canvas.height * 0.55;
   particles.length = 0;
 }
 
 // ─── Platform logic ───────────────────────────────────────────────────────────
+function placeMovingPlatform(p) {
+  const offset = Math.sin(gameTime * p.speed + p.phase) * p.range;
+  if (p.axis === 'x') p.x = p.ox + offset;
+  else                p.y = p.oy + offset;
+}
+
 function updatePlatforms() {
-  const t = Date.now() / 1000;
   for (const p of platforms) {
     if (p.type === 'moving') {
       const prevX = p.x;
       const prevY = p.y;
-      if (p.axis === 'x') {
-        p.x = p.ox + Math.sin(t * p.speed + p.phase) * p.range;
-      } else {
-        p.y = p.oy + Math.sin(t * p.speed + p.phase) * p.range;
-      }
+      placeMovingPlatform(p);
       p.dx = p.x - prevX;
       p.dy = p.y - prevY;
     }
@@ -571,8 +590,7 @@ const player = {
   facingRight: true,
   finished: false,
   invincible: 0,
-  runTimer: 0,
-  runAlt: false,
+  runTimer: 0, // steps into the run cycle
 
   jump() {
     if (this.jumpsLeft <= 0) return;
@@ -591,13 +609,11 @@ const player = {
     const right = keys['ArrowRight'] || keys['KeyD'];
     if (left)  { this.vx = -MOVE_SPEED; this.facingRight = false; }
     if (right) { this.vx =  MOVE_SPEED; this.facingRight = true;  }
-    if (!left && !right) { this.vx *= FRICTION; this.runTimer = 0; this.runAlt = false; }
+    if (!left && !right) { this.vx *= FRICTION; }
 
-    // Animate run frames: alternate every 10 ticks while moving on ground
-    if (this.onGround && Math.abs(this.vx) > 1) {
-      this.runTimer++;
-      if (this.runTimer >= 10) { this.runTimer = 0; this.runAlt = !this.runAlt; }
-    }
+    // Advance the run cycle while moving on the ground; start it over after standing still
+    if (Math.abs(this.vx) <= 1) this.runTimer = 0;
+    else if (this.onGround) this.runTimer = (this.runTimer + 1) % (RUN_FRAMES * RUN_TICKS);
 
     // Gravity
     this.vy += GRAVITY;
@@ -614,7 +630,11 @@ const player = {
       const prevBottom = this.y + this.height - this.vy;
       const overlapX   = this.x + this.width > p.x && this.x < p.x + p.width;
 
-      if (overlapX && prevBottom <= p.y + 2 && this.y + this.height >= p.y) {
+      // A rising platform can pass the player's feet within one step, so also
+      // compare against where its top was before it moved.
+      const prevTop    = Math.max(p.y, p.y - (p.dy || 0));
+
+      if (overlapX && prevBottom <= prevTop + 2 && this.y + this.height >= p.y) {
         this.y = p.y - this.height;
         this.onGround = true;
 
@@ -641,7 +661,8 @@ const player = {
     // Checkpoint detection
     for (let i = 0; i < checkpoints.length; i++) {
       const cp = checkpoints[i];
-      if (!cp.reached && this.x + this.width >= cp.x) {
+      // Feet must be at or above the flag's base, so falling past does not count
+      if (!cp.reached && this.x + this.width >= cp.x && this.y + this.height <= cp.y + 2) {
         cp.reached = true;
         gameState.checkpoint = i;
         gameState.cpFlash    = 90;
@@ -661,7 +682,7 @@ const player = {
           this.y + this.height > s.y &&
           this.y               < s.y + s.height
         ) {
-          handleDeath();
+          startDeath();
           return;
         }
       }
@@ -669,15 +690,17 @@ const player = {
 
     // Fell off the world → death
     if (this.y > canvas.height + 150) {
-      handleDeath();
+      startDeath();
       return;
     }
 
     // Reached finish
-    if (this.x >= FINISH_X + 50 && !this.finished) {
+    const finish = platforms.find(p => p.isFinish);
+    if (this.x >= FINISH_X + 50 && this.y + this.height <= finish.y + 2 && !this.finished) {
       this.finished        = true;
       gameState.phase      = 'levelComplete';
       gameState.phaseTimer = 120; // 2 seconds at 60fps
+      progress.unlock(gameState.level + 1); // now, in case the tab is closed on the next screen
     }
   },
 
@@ -694,29 +717,30 @@ const player = {
       else if (this.vy < 5)  frame = FRAMES.jump;   // wide apex window
       else                   frame = FRAMES.jump_f;  // clearly falling
     } else if (Math.abs(this.vx) > 1) {
-      frame = this.runAlt ? FRAMES.run2 : FRAMES.run;
+      frame = FRAMES.run + Math.floor(this.runTimer / RUN_TICKS);
     } else {
       frame = FRAMES.land;
     }
 
-    // Scale sprite to fit visually (height = 2.2× collision box, adjusted per frame)
-    const drawH = Math.round(h * 2.2 * frame.scale);
-    const drawW = Math.round(frame.sw / frame.sh * drawH);
+    const sx = frame % CELL_COLS * CELL_W;
+    const sy = Math.floor(frame / CELL_COLS) * CELL_H;
+    const drawW = CELL_W * SPRITE_SCALE;
+    const drawH = CELL_H * SPRITE_SCALE;
     // Bottom-align to player feet, horizontally centered on collision box
     const drawX = px + (w - drawW) / 2;
     const drawY = py + h - drawH;
 
-    // Flash while invincible (blink every 6 frames)
-    if (this.invincible > 0 && Math.floor(this.invincible / 6) % 2 === 0) return;
+    // Flash while invincible (blink every 6 frames), but always show where you died
+    if (gameState.phase !== 'dying' && this.invincible > 0 && Math.floor(this.invincible / 6) % 2 === 0) return;
 
-    if (avatar.complete) {
+    if (avatar.complete && avatar.naturalWidth > 0) { // complete is also true for a broken image
       ctx.save();
       if (!this.facingRight) {
         ctx.translate(drawX + drawW / 2, 0);
         ctx.scale(-1, 1);
-        ctx.drawImage(avatar, frame.sx, frame.sy, frame.sw, frame.sh, -drawW / 2, drawY, drawW, drawH);
+        ctx.drawImage(avatar, sx, sy, CELL_W, CELL_H, -drawW / 2, drawY, drawW, drawH);
       } else {
-        ctx.drawImage(avatar, frame.sx, frame.sy, frame.sw, frame.sh, drawX, drawY, drawW, drawH);
+        ctx.drawImage(avatar, sx, sy, CELL_W, CELL_H, drawX, drawY, drawW, drawH);
       }
       ctx.restore();
     }
@@ -724,7 +748,7 @@ const player = {
     // Jump dots – anchored to the tallest frame's visual top so position never shifts between states
     const dotSpacing = 11;
     const startDotX  = px + w / 2 - (MAX_JUMPS * dotSpacing) / 2 + 2;
-    const spriteTopY = py + h - Math.round(h * 2.2); // top of the tallest (run/jump) frame
+    const spriteTopY = py + h - Math.round(h * 2.2); // just above the tallest pose
     const dotY       = spriteTopY - 10;
     for (let i = 0; i < MAX_JUMPS; i++) {
       ctx.fillStyle = i < this.jumpsLeft ? '#f59e0b' : '#374151';
@@ -736,21 +760,28 @@ const player = {
 };
 
 // ─── Death & respawn ──────────────────────────────────────────────────────────
-function handleDeath() {
+// Freeze the level briefly so the player sees the hit; handleDeath() runs when the pause ends.
+function startDeath() {
   spawnParticles(player.x + player.width / 2, player.y + player.height / 2, '#ef4444', 14);
+  gameState.phase      = 'dying';
+  gameState.phaseTimer = gameState.lives <= 1 ? 90 : 30;
+}
+
+// The level that loads when the last life is lost: 3 failures on a level → back to Level 1
+function gameOverLevel() {
+  return gameState.failCount + 1 >= 3 && gameState.level > 0 ? 0 : gameState.level;
+}
+
+function handleDeath() {
   gameState.lives--;
 
   if (gameState.lives <= 0) {
     // Game over
+    const next = gameOverLevel();
     gameState.lives = 3;
     gameState.failCount++;
-    if (gameState.failCount >= 3 && gameState.level > 0) {
-      // 3 failures on this level → back to Level 1
-      gameState.failCount = 0;
-      loadLevel(0);
-    } else {
-      loadLevel(gameState.level);
-    }
+    if (next !== gameState.level) gameState.failCount = 0;
+    loadLevel(next);
   } else if (gameState.checkpoint >= 0) {
     // Respawn at last reached checkpoint
     respawnAtCheckpoint();
@@ -774,9 +805,9 @@ function respawnAtCheckpoint() {
   camera.y          = player.y - canvas.height * 0.55;
   particles.length = 0;
 
-  // Reset crumble platforms that are before this checkpoint
+  // Bring back every crumbled platform, so each retry is the same
   for (const p of platforms) {
-    if (p.type === 'crumble' && p.x < cp.x) {
+    if (p.type === 'crumble') {
       p.crumbleState = 'solid';
       p.crumbleTimer = 0;
       p.fallVy       = 0;
@@ -785,14 +816,66 @@ function respawnAtCheckpoint() {
   }
 }
 
+// ─── Level menu ───────────────────────────────────────────────────────────────
+const levelMenu    = document.getElementById('levelMenu');
+const levelBtns    = [...document.querySelectorAll('.level-btn')];
+const closeMenuBtn = document.getElementById('closeMenuBtn');
+let menuOpen = false; // while true, step() does nothing
+
+function releaseKeys() {
+  for (const code in keys) keys[code] = false;
+}
+
+function openMenu(selected = closeMenuBtn) {
+  menuOpen = true;
+  releaseKeys();
+  levelBtns.forEach((btn, i) => { btn.disabled = i > progress.furthest; });
+  levelMenu.hidden = false;
+  selected.focus();
+}
+
+function closeMenu() {
+  menuOpen = false;
+  releaseKeys();
+  document.activeElement?.blur(); // or the next Space jump would press the button again
+  levelMenu.hidden = true;
+}
+
+function startLevel(index) {
+  closeMenu();
+  gameState.lives     = 3;
+  gameState.failCount = 0;
+  player.invincible   = 0;
+  loadLevel(index);
+}
+
+window.addEventListener('blur', releaseKeys); // or a held key sticks when you switch windows
+
+// Keep the selection inside the menu, even when a locked level is clicked
+levelMenu.addEventListener('focusout', e => {
+  setTimeout(() => {
+    if (menuOpen && !levelMenu.contains(document.activeElement)) e.target.focus();
+  });
+});
+
+levelBtns.forEach((btn, i) => btn.addEventListener('click', () => startLevel(i)));
+closeMenuBtn.addEventListener('click', closeMenu);
+document.getElementById('levelsBtn').addEventListener('click', () => openMenu());
+// Clicking beside the buttons must not lose the selection
+levelMenu.addEventListener('mousedown', e => e.preventDefault());
+
 // ─── Input ───────────────────────────────────────────────────────────────────
 document.addEventListener('keydown', e => {
   if ((e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') && !e.repeat) {
-    if (gameState.phase === 'playing') player.jump();
+    if (gameState.phase === 'playing' && !menuOpen) player.jump();
   }
-  if (e.code === 'KeyR') {
+  if (e.code === 'KeyL' && !e.repeat && !e.metaKey && !e.ctrlKey) {
+    if (menuOpen) closeMenu();
+    else openMenu();
+  }
+  if (e.code === 'KeyR' && !menuOpen) {
     gameState.lives = 3;
-    loadLevel(gameState.level);
+    loadLevel(gameState.phase === 'allDone' ? 0 : gameState.level);
   }
   if (e.code === 'KeyM') music.toggle();
   if (e.code === 'KeyN') music.nextTrack();
@@ -944,7 +1027,7 @@ function drawHUD() {
   ctx.font      = '13px monospace';
   ctx.textAlign = 'left';
   if (!isTouchDevice) {
-    ctx.fillText('Move: A/D or ←/→  |  Jump: Space/W/↑  |  Restart: R  |  M: Mute', 12, canvas.height - 12);
+    ctx.fillText('Move: A/D or ←/→  |  Jump: Space/W/↑  |  Restart: R  |  Levels: L  |  M: Mute', 12, canvas.height - 12);
   }
 
   if (music.isMuted()) {
@@ -953,10 +1036,12 @@ function drawHUD() {
     ctx.fillText('[MUTED]', canvas.width - 75, canvas.height - 12);
   }
 
-  // Lives (top left) – heart icons
+  // Lives (top left) – heart icons; during the death pause the life is already shown as lost
+  const dying      = gameState.phase === 'dying';
+  const shownLives = dying ? gameState.lives - 1 : gameState.lives;
   ctx.font = 'bold 18px monospace';
   for (let i = 0; i < 3; i++) {
-    ctx.fillStyle = i < gameState.lives ? '#ef4444' : '#374151';
+    ctx.fillStyle = i < shownLives ? '#ef4444' : '#374151';
     ctx.fillText('♥', 12 + i * 24, 28);
   }
 
@@ -968,7 +1053,7 @@ function drawHUD() {
   ctx.textAlign = 'left';
 
   // Checkpoint flash text
-  if (gameState.cpFlash > 0) {
+  if (gameState.cpFlash > 0 && !dying) {
     const alpha     = Math.min(1, gameState.cpFlash / 30);
     ctx.globalAlpha = alpha;
     ctx.fillStyle   = '#fbbf24';
@@ -977,10 +1062,9 @@ function drawHUD() {
     ctx.fillText('Checkpoint!', canvas.width / 2, canvas.height / 2 - 80);
     ctx.textAlign   = 'left';
     ctx.globalAlpha = 1;
-    gameState.cpFlash--;
   }
 
-  // Platform type legend (top right)
+  // Platform type legend: top right, or bottom middle on touch screens, clear of the buttons
   const legend = [
     { color: '#4f46e5', label: 'Normal' },
     { color: '#22c55e', label: 'Moving' },
@@ -988,17 +1072,72 @@ function drawHUD() {
     { color: '#06b6d4', label: 'Bouncy' },
     { color: '#ef4444', label: 'Spikes' },
   ];
-  let lx = canvas.width - 10;
   ctx.font = '12px monospace';
+  const legendW = legend.reduce((sum, item) => sum + ctx.measureText(item.label).width + 22, 0);
+  let   lx      = isTouchDevice ? (canvas.width + legendW) / 2 : canvas.width - 10;
+  const ly      = isTouchDevice ? canvas.height - 24 : 10;
   for (let i = legend.length - 1; i >= 0; i--) {
     const item  = legend[i];
     const textW = ctx.measureText(item.label).width;
     lx -= textW + 22;
     ctx.fillStyle = item.color;
-    ctx.fillRect(lx, 10, 12, 12);
+    ctx.fillRect(lx, ly, 12, 12);
     ctx.fillStyle = 'rgba(255,255,255,0.6)';
-    ctx.fillText(item.label, lx + 16, 21);
+    ctx.fillText(item.label, lx + 16, ly + 11);
   }
+}
+
+// Where 'Lives left' goes: above the character's jump dots, kept inside the canvas.
+// Returns null when there is nothing to show (not dying, or on the last life).
+const LIVES_LEFT_SIZE = 34;
+const LIVES_LEFT_FONT = `bold ${LIVES_LEFT_SIZE}px monospace`;
+
+function livesLeftLayout() {
+  const left = gameState.lives - 1;
+  if (gameState.phase !== 'dying' || left <= 0) return null;
+  const text = `Lives left: ${left}`;
+  ctx.font = LIVES_LEFT_FONT;
+  const w = ctx.measureText(text).width;
+  const h = LIVES_LEFT_SIZE;
+  const dotY = player.y - camera.y + player.height - Math.round(player.height * 2.2) - 10;
+  let x = player.x - camera.x + player.width / 2 - w / 2;
+  let y = dotY - 12 - h;
+  x = Math.max(8, Math.min(canvas.width - 8 - w, x));
+  y = Math.max(40, Math.min(canvas.height - 30 - h, y)); // clear of the top HUD and bottom hint bar
+  return { text, x, y, w, h };
+}
+
+function drawLivesLeft() {
+  const box = livesLeftLayout();
+  if (!box) return;
+  ctx.font         = LIVES_LEFT_FONT;
+  ctx.textAlign    = 'left';
+  ctx.textBaseline = 'top';
+  ctx.lineJoin     = 'round';
+  ctx.lineWidth    = 6;
+  ctx.strokeStyle  = '#06060f';
+  ctx.strokeText(box.text, box.x, box.y);
+  ctx.fillStyle    = '#ef4444';
+  ctx.fillText(box.text, box.x, box.y);
+  ctx.textBaseline = 'alphabetic';
+}
+
+function drawOutOfLivesScreen() {
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle   = '#ef4444';
+  ctx.shadowColor = '#ef4444';
+  ctx.shadowBlur  = 20;
+  ctx.font        = 'bold 56px monospace';
+  ctx.textAlign   = 'center';
+  ctx.fillText('Out of lives', canvas.width / 2, canvas.height / 2 - 20);
+  ctx.shadowBlur  = 0;
+
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.font      = 'bold 34px monospace';
+  ctx.fillText(`Starting Level ${gameOverLevel() + 1}`, canvas.width / 2, canvas.height / 2 + 36);
+  ctx.textAlign = 'left';
 }
 
 function drawLevelCompleteScreen() {
@@ -1043,44 +1182,75 @@ function drawAllDoneScreen() {
 }
 
 // ─── Game Loop ────────────────────────────────────────────────────────────────
-function gameLoop() {
-  updatePlatforms();
-  if (gameState.phase === 'playing') {
-    player.update();
+// The simulation always advances in 1/60s steps, however fast the screen refreshes.
+const STEP_MS      = 1000 / 60;
+const MAX_FRAME_MS = 100; // after a stall, slow down rather than skip ahead
+let lastFrameTime  = null;
+let accumulator    = 0;
+
+function step() {
+  if (menuOpen) return;
+
+  // Death pause: the whole level stays frozen, only the red burst moves
+  if (gameState.phase === 'dying') {
+    updateParticles();
+    if (--gameState.phaseTimer <= 0) {
+      gameState.phase = 'playing';
+      handleDeath();
+    }
+    return;
   }
+
+  gameTime += STEP_MS / 1000;
+  updatePlatforms();
+  if (gameState.phase === 'playing') player.update();
   updateCamera();
   updateParticles();
+  if (gameState.cpFlash > 0) gameState.cpFlash--;
 
+  if (gameState.phase === 'levelComplete' && --gameState.phaseTimer <= 0) {
+    if (gameState.level + 1 < LEVELS.length) {
+      gameState.lives = 3;
+      loadLevel(gameState.level + 1);
+    } else {
+      gameState.phase = 'allDone';
+    }
+  }
+}
+
+function render() {
   drawBackground();
   drawCheckpoints();
   drawSpikes();
   drawPlatforms();
   drawParticles();
   player.draw();
+  drawLivesLeft();
   drawHUD();
+  if (gameState.phase === 'dying' && gameState.lives <= 1) drawOutOfLivesScreen();
+  if (gameState.phase === 'levelComplete') drawLevelCompleteScreen();
+  if (gameState.phase === 'allDone')       drawAllDoneScreen();
+}
 
-  if (gameState.phase === 'levelComplete') {
-    drawLevelCompleteScreen();
-    gameState.phaseTimer--;
-    if (gameState.phaseTimer <= 0) {
-      if (gameState.level + 1 < LEVELS.length) {
-        gameState.lives = 3;
-        loadLevel(gameState.level + 1);
-      } else {
-        gameState.phase = 'allDone';
-      }
-    }
+function gameLoop(now) {
+  if (lastFrameTime !== null) {
+    accumulator += Math.min(now - lastFrameTime, MAX_FRAME_MS);
   }
+  lastFrameTime = now;
 
-  if (gameState.phase === 'allDone') {
-    drawAllDoneScreen();
+  // The 0.5ms tolerance stops timer jitter on 60Hz screens causing uneven steps
+  while (accumulator >= STEP_MS - 0.5) {
+    step();
+    accumulator -= STEP_MS;
   }
-
+  render();
   requestAnimationFrame(gameLoop);
 }
 
 // ─── Bootstrap ────────────────────────────────────────────────────────────────
-loadLevel(0);
+progress.load();
+loadLevel(progress.furthest);
+if (progress.furthest > 0) openMenu(levelBtns[progress.furthest]);
 
 // ─── Music ───────────────────────────────────────────────────────────────────
 const music = (function () {
@@ -1223,7 +1393,10 @@ const music = (function () {
   }
 
   function init() {
-    if (actx) return;
+    if (actx) {
+      if (actx.state === 'suspended') actx.resume();
+      return;
+    }
     actx = new (window.AudioContext || window['webkitAudioContext'])();
     const comp = actx.createDynamicsCompressor();
     comp.connect(actx.destination);
@@ -1248,9 +1421,9 @@ const music = (function () {
     init();
   }
 
-  document.addEventListener('keydown', init, { once: true });
-  document.addEventListener('touchstart', init, { once: true });
-  return { toggle, nextTrack, init, isMuted: () => muted, trackName: () => SONGS[songIdx].name };
+  // Browsers only allow sound once a key is pressed or a tap ends, so touchstart is too early
+  for (const type of ['keydown', 'pointerup', 'touchend']) document.addEventListener(type, init);
+  return { toggle, nextTrack, init, isMuted: () => muted, state: () => actx?.state, trackName: () => SONGS[songIdx].name };
 })();
 
 const muteBtn      = document.getElementById('muteBtn');
@@ -1263,12 +1436,13 @@ function syncMusicUI() {
   trackNameEl.textContent = music.trackName();
 }
 
-muteBtn.addEventListener('click', () => { music.toggle(); syncMusicUI(); });
-nextTrackBtn.addEventListener('click', () => { music.nextTrack(); syncMusicUI(); });
+// Drop focus after a click, or the next Space jump would press the button again
+muteBtn.addEventListener('click', () => { music.toggle(); syncMusicUI(); muteBtn.blur(); });
+nextTrackBtn.addEventListener('click', () => { music.nextTrack(); syncMusicUI(); nextTrackBtn.blur(); });
 
 const _origToggle    = music.toggle.bind(music);
 const _origNextTrack = music.nextTrack.bind(music);
 music.toggle    = () => { _origToggle();    syncMusicUI(); };
 music.nextTrack = () => { _origNextTrack(); syncMusicUI(); };
 
-gameLoop();
+requestAnimationFrame(gameLoop);

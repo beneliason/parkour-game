@@ -36,7 +36,7 @@ canvas {
   z-index: 10;
 }
 
-#muteBtn, #nextTrackBtn {
+#levelsBtn, #muteBtn, #nextTrackBtn {
   background: #0d0d1f;
   color: #818cf8;
   border: 1px solid #2a2a4a;
@@ -47,7 +47,7 @@ canvas {
   letter-spacing: 1px;
   transition: background 0.15s, color 0.15s;
 }
-#muteBtn:hover, #nextTrackBtn:hover {
+#levelsBtn:hover, #muteBtn:hover, #nextTrackBtn:hover {
   background: #1e1b4b;
   color: #c7d2fe;
 }
@@ -121,4 +121,68 @@ canvas {
   #touchControls {
     display: flex;
   }
+  #levelsBtn {
+    min-height: 44px;
+  }
+  #trackName {
+    display: none;
+  }
+}
+
+/* ─── Level menu ─────────────────────────────────────────────────────── */
+#levelMenu {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 6, 15, 0.8);
+  z-index: 30;
+}
+#levelMenu[hidden] {
+  display: none;
+}
+
+#levelPanel {
+  width: min(420px, 90vw);
+  text-align: center;
+}
+#levelPanel h1 {
+  color: #c7d2fe;
+  font-size: 22px;
+  margin-bottom: 16px;
+}
+#levelButtons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.level-btn, #closeMenuBtn {
+  width: 100%;
+  min-height: 48px;
+  background: #0d0d1f;
+  color: #818cf8;
+  border: 2px solid #4f46e5;
+  font-family: monospace;
+  font-size: 16px;
+  cursor: pointer;
+}
+.level-btn {
+  min-height: 76px;
+  font-size: 20px;
+  font-weight: bold;
+}
+.level-btn:disabled {
+  color: #4b5563;
+  border-color: #1f2937;
+  cursor: default;
+}
+/* The focused button is the selected one */
+.level-btn:focus, #closeMenuBtn:focus {
+  background: #4f46e5;
+  color: #fff;
+  outline: 3px solid #c7d2fe;
+  outline-offset: 2px;
 }

@@ -1,0 +1,6 @@
+{
+  "project": "e5ae02c5-cd28-47cf-96a1-da4360b17b52",
+  "environment": "production",
+  "service": "game",
+  "url": "https://game-production-55c0c574.up.railway.app"
+}
