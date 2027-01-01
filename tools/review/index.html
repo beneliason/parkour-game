@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proposal review</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --sky: #0a0a14; --panel: #14142a; --raised: #1e1b4b; --line: #2b2b4d;
+    --text: #ececf7; --muted: #aaaacb; --edge: #6366f1;
+    --green: #34d399; --amber: #fbbf24; --red: #fb8585; --cyan: #22d3ee;
+    --round: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: linear-gradient(#06060f, #0d0d1f 420px, var(--sky)); color: var(--text); font: 16px/1.6 system-ui, sans-serif; }
+  h1, h2, h3, nav, button { font-family: var(--round); }
+
+  body { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  header { position: relative; overflow: hidden; flex: none; }
+  #sky { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .scene { position: relative; max-width: 1400px; margin: 0 auto; padding: 8px 24px 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+  .scene > div:first-child { padding-bottom: 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; }
+  h1 { font-size: 24px; line-height: 1.2; margin: 0; letter-spacing: -.01em; }
+  #count { color: var(--muted); font-size: 15px; }
+  #last { color: var(--muted); font-size: 14px; flex-basis: 100%; } #last:empty { display: none; }
+  #live { font-size: 14px; color: var(--muted); } #live::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--red); } #live.on::before { background: var(--green); }
+  /* The idle frame from the game's own sprite sheet */
+  .runner { flex: none; width: 130px; display: flex; justify-content: center; position: relative; padding-bottom: 3px; }
+  .runner::after { content: ""; position: absolute; inset: auto 0 0; height: 3px; background: var(--edge); box-shadow: 0 0 12px var(--edge); }
+  .runner i { width: 56px; height: 59px; background: url(/runner.png) bottom / auto 62px no-repeat; }
+
+  main { flex: 1; min-height: 0; width: 100%; max-width: 1400px; margin: 0 auto; padding: 16px 24px 20px; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; }
+  nav { overflow-y: auto; padding-top: 2px; }
+  nav h2 { font-size: 14px; font-weight: 600; color: var(--muted); margin: 10px 0 6px; }
+  nav h2:first-child { margin-top: 0; }
+  /* Each proposal is a platform: dark block, glowing top edge in the colour of its status */
+  nav button { --c: var(--edge); display: block; width: 100%; text-align: left; margin-bottom: 8px; padding: 7px 12px 8px; border: 0; border-top: 3px solid var(--c); background: var(--panel); color: inherit; font-size: 15px; font-weight: 600; line-height: 1.3; cursor: pointer; transition: transform .15s, background .15s; }
+  nav button:hover { transform: translateY(-2px); background: #1a1a36; }
+  nav button[aria-current=true] { background: var(--raised); box-shadow: 0 -6px 18px -8px var(--c); }
+  nav small { display: block; margin-top: 4px; font: 14px/1.4 system-ui, sans-serif; color: var(--muted); }
+  .s-ready { --c: var(--amber) !important; } .s-approved { --c: var(--green) !important; }
+  .s-rejected, .s-invalid { --c: var(--red) !important; } .s-changes_requested { --c: var(--cyan) !important; }
+
+  article { min-width: 0; min-height: 0; overflow-wrap: anywhere; }
+  .proposal { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 24px; }
+  .read { min-height: 0; display: flex; flex-direction: column; }
+  article h2 { font-size: 24px; line-height: 1.2; letter-spacing: -.01em; margin: 0 0 4px; text-wrap: balance; }
+  article h3 { font-size: 16px; line-height: 1.3; margin: 16px 0 4px; }
+  article p { margin: 0 0 6px; }
+  .lead { color: #cfcfec; line-height: 1.45; }
+  ul, ol { margin: 4px 0; padding-left: 20px; }
+  li { margin: 3px 0; } li::marker { color: var(--muted); }
+  [role=tablist] { display: flex; flex-wrap: wrap; gap: 4px 20px; border-bottom: 1px solid var(--line); margin: 6px 0 12px; flex: none; }
+  [role=tab] { background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; padding: 7px 0; color: var(--muted); font-size: 15px; font-weight: 600; cursor: pointer; }
+  [role=tab]:hover { color: var(--text); }
+  [role=tab][aria-selected=true] { color: var(--text); border-color: var(--edge); }
+  /* Scrolls inside itself only if a proposal is unusually long */
+  [role=tabpanel] > div > h3:first-child { margin-top: 0; }
+  [role=tabpanel] { flex: 1; min-height: 0; overflow-y: auto; font-size: 15px; line-height: 1.45; }
+  .cols { display: grid; grid-template-columns: 2fr 3fr; gap: 0 28px; } .cols.even { grid-template-columns: 1fr 1fr; }
+  .cols h3:first-child { margin-top: 0; }
+  .split { columns: 2; column-gap: 40px; } .split li { break-inside: avoid; }
+  .steps { list-style: none; counter-reset: step; padding: 0; margin: 6px 0 0; }
+  .steps li { counter-increment: step; display: grid; grid-template-columns: 24px 1fr; gap: 10px; margin: 0; padding-bottom: 8px; position: relative; }
+  .steps li::before { content: counter(step); width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--raised); color: #c7d2fe; font: 600 14px var(--round); position: relative; z-index: 1; }
+  .steps li:not(:last-child)::after { content: ""; position: absolute; left: 11px; top: 24px; bottom: 0; width: 2px; background: var(--line); }
+
+  .side { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  .box { background: var(--panel); border-radius: 12px; padding: 14px 16px; margin: 0; flex: none; }
+  .box h3:first-child { margin-top: 0; }
+  .box p, .box li { font-size: 15px; line-height: 1.5; }
+  .verdict { font: 700 19px/1.25 var(--round); margin: 0 0 8px !important; }
+  .build { color: var(--green); } .build_with_changes { color: var(--amber); } .not_yet, .error { color: var(--red); }
+  .notice { color: var(--amber); }
+  label { display: block; margin-bottom: 8px; color: var(--muted); font-size: 15px; }
+  input[type=text] { display: block; width: 100%; font: inherit; color: inherit; background: var(--sky); border: 1px solid #62628f; border-radius: 8px; padding: 10px 12px; }
+  textarea { display: block; width: 100%; min-height: 72px; font: inherit; color: inherit; background: var(--sky); border: 1px solid #62628f; border-radius: 8px; padding: 10px 12px; resize: vertical; }
+  .actions { display: grid; grid-template-columns: 1.7fr 1fr; gap: 10px; margin-top: 12px; }
+  .actions button { font-size: 15px; font-weight: 600; min-height: 44px; padding: 6px; border-radius: 8px; border: 1px solid #62628f; background: none; color: inherit; cursor: pointer; }
+  .actions button:hover:enabled { background: var(--raised); }
+  .actions button.primary { grid-column: 1 / -1; background: var(--green); border-color: var(--green); color: #04241a; font-size: 17px; }
+  .actions button.primary:hover:enabled { background: #6ee7b7; }
+  .status { white-space: pre-line; max-height: 9em; overflow-y: auto; }
+  .b-combining { color: var(--cyan); } .b-ready, .b-kept { color: var(--green); } .b-building, .b-checking, .b-queued { color: var(--cyan); } .b-failed { color: var(--red); }
+  .stages { list-style: none; padding: 0; margin: 10px 0 12px; }
+  .stages li { position: relative; margin: 0; padding: 0 0 8px 26px; color: var(--muted); }
+  .stages li::before { content: ""; position: absolute; left: 2px; top: 5px; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 2px #62628f; background: var(--panel); z-index: 1; }
+  .stages li:not(:last-child)::after { content: ""; position: absolute; left: 7px; top: 14px; bottom: -6px; width: 2px; background: var(--line); }
+  .stages .done { color: var(--text); } .stages .done::before { background: var(--green); box-shadow: none; } .stages .done::after { background: var(--green) !important; }
+  .stages .now { color: var(--text); } .stages .now::before { background: var(--cyan); box-shadow: none; animation: pulse 1.6s ease-in-out infinite; }
+  .stages small { display: block; font-size: 14px; color: var(--muted); } .stages small:last-child { color: var(--text); }
+  .clock { color: var(--cyan); font-variant-numeric: tabular-nums; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 6px #22d3ee33; } }
+  .change { display: grid; grid-template-columns: 22px 1fr; gap: 12px; padding: 12px 14px; margin-bottom: 10px; background: var(--panel); border-top: 3px solid var(--green); cursor: pointer; color: var(--text); font-size: 15px; }
+  .change.out { border-color: #62628f; } .change.out b { color: var(--muted); }
+  .change input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--green); } .change:has(input:disabled) { cursor: default; }
+  .change b { font: 600 16px/1.35 var(--round); } .change small { display: block; color: var(--muted); font-size: 14px; }
+  .change .about { display: block; color: #cfcfec; margin-top: 4px; } .change ul.about { display: block; columns: 2; column-gap: 28px; } .change li { break-inside: avoid; }
+  .play { display: block; text-align: center; margin: 10px 0 12px; padding: 11px; border-radius: 8px; background: var(--green); color: #04241a; font: 700 17px var(--round); text-decoration: none; }
+  .play ~ textarea { min-height: 48px; height: 48px; }
+  .play:hover { background: #6ee7b7; } .play ~ .actions button.primary { background: none; border-color: var(--green); color: var(--green); }
+  .link { background: none; border: 0; padding: 8px 0 0; color: #b4bcff; font-size: 14px; text-decoration: underline; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+  #message { margin: 8px 0 0 !important; } #message:empty { display: none; }
+
+  /* Too small to fit without shrinking the text: let the page scroll, with the decision pinned to the bottom on phones */
+  @media (max-width: 1000px), (max-height: 600px) {
+    body { height: auto; min-height: 100dvh; overflow: visible; }
+    .proposal { height: auto; } .side, nav { overflow: visible; } [role=tabpanel] { overflow: visible; }
+    main { grid-template-columns: 180px minmax(0, 1fr); }
+  }
+  @media (max-width: 1000px) { .proposal { grid-template-columns: 1fr; } .cols, .cols.even { grid-template-columns: 1fr; } .split { columns: 1; } .cols > div + div > h3:first-child { margin-top: 16px; } }
+  @media (max-width: 760px) {
+    main { display: block; padding: 12px 16px 0; } .scene { padding: 8px 16px 0; } .runner { width: 64px; } h1 { font-size: 20px; }
+    nav { display: flex; gap: 10px; overflow-x: auto; margin-bottom: 14px; } nav h2 { display: none; } nav button { flex: 0 0 200px; margin: 0; }
+    .side { display: contents; } .side .decision { position: sticky; bottom: 0; z-index: 2; margin: 0 -16px; border-radius: 12px 12px 0 0; border-top: 1px solid var(--line); order: 3; }
+    .decision h3 { display: none; } .decision .actions { grid-template-columns: 1fr 1.5fr 1fr; gap: 8px; margin-top: 8px; } .decision .actions button.primary { grid-column: auto; font-size: 15px; }
+    .decision textarea { min-height: 44px; height: 44px; } .decision label { margin-bottom: 4px; font-size: 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .stages .now::before { animation: none; } nav button { transition: none; } nav button:hover { transform: none; } }
+</style>
+</head>
+<body>
+<header>
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <div class="scene"><div><h1>What should we build next?</h1><span id="count"></span><span id="live" role="status"></span><span id="last"></span></div><div class="runner" aria-hidden="true"><i></i></div></div>
+</header>
+<main><nav id="list" aria-label="Proposals"></nav><article id="detail"></article></main>
+<script>
+const GROUPS = [
+  ['ready', 'Ready for you'], ['changes_requested', 'Waiting on the product manager'], ['draft', 'With the dev lead'],
+  ['invalid', 'Broken files'], ['approved', 'Approved'], ['rejected', 'Rejected'],
+];
+const VERDICT = { build: 'Build it', build_with_changes: 'Build it, with conditions', not_yet: 'Not yet' };
+const DECISION = { approved: 'Approved', changes_requested: 'Changes requested', rejected: 'Rejected' };
+const BUILD = {
+  queued: 'Waiting to build', building: 'Building now', checking: 'Running automated tests', reviewing: 'Dev lead is reviewing', ready: 'Ready for you to test',
+  failed: 'Build failed', stopped: 'Build stopped', dropped: 'Build dropped', combining: 'Testing the whole game', kept: 'Added, not released yet',
+};
+const FROM = { 'product-manager': 'Product manager', 'dev-lead': 'Dev lead' };
+const $ = id => document.getElementById(id);
+let items = [];
+let release = null;
+let ideas = null;
+let outside = [];
+let changing = null; // approved proposal whose decision is being changed
+let selected = null;
+const notes = {}; // unsent notes, kept while moving between proposals
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter(c => c != null));
+  return node;
+}
+const para = (title, text) => [el('h3', { textContent: title }), el('p', { textContent: text })];
+const bullets = (title, lines, tag = 'ul', className = '') => lines.length ? [el('h3', { textContent: title }), el(tag, { className }, ...lines.map(t => el('li', { textContent: t })))] : [];
+const name = p => p.proposal?.title ?? p.id;
+
+function show(id) { selected = id; draw(); $('detail').scrollIntoView({ block: 'nearest' }); }
+
+const ago = at => {
+  const m = Math.floor((Date.now() - new Date(at)) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  if (m < 1440) return `${Math.floor(m / 60)} hr ago`;
+  return new Date(at).toLocaleDateString();
+};
+
+// The most recent thing you or the factory finished, shown only while nothing is running
+function drawLast() {
+  const done = items.flatMap(p => {
+    const title = `“${name(p)}”`;
+    const b = p.build;
+    const built = { kept: `Added ${title} to the game`, ready: `Built, tested and reviewed ${title}`, failed: `The build of ${title} failed`, stopped: `Stopped building ${title}`, dropped: `Dropped the build of ${title}` }[b?.status];
+    return [
+      ...p.history.map(h => ({ at: h.at, text: { approved: `You approved ${title}`, changes_requested: `You asked for changes to ${title}`, rejected: `You rejected ${title}` }[h.decision] })),
+      ...(built && b.finishedAt ? [{ at: b.finishedAt, text: built }] : []),
+    ];
+  }).concat(release?.finishedAt ? [{ at: release.finishedAt, text: { done: 'Released the game to players', checked: 'Checked a version for release' }[release.status] ?? (release.failed === 'checking' ? 'A release check found a problem' : 'A release stopped early') }] : [],
+    ideas?.finishedAt && ideas.status !== 'idle' ? [{ at: ideas.finishedAt, text: ideas.status === 'done' ? 'New proposals written and checked' : 'Getting new ideas failed' }] : []).sort((a, b) => b.at.localeCompare(a.at))[0];
+  const busy = [release, ideas].some(r => ['running', 'checking'].includes(r?.status)) || items.some(p => RUNNING.includes(p.build?.status));
+  const text = done && !busy ? `Last completed: ${done.text}, ${ago(done.at)}` : '';
+  if ($('last').textContent !== text) $('last').textContent = text;
+}
+
+function draw() {
+  const ready = items.filter(p => p.status === 'ready').length;
+  const play = items.filter(p => p.build?.status === 'ready').length;
+  const active = items.find(p => RUNNING.includes(p.build?.status));
+  document.title = play ? '▶ Ready to test' : active ? `${BUILD[active.build.status]}…` : 'Proposal review';
+  drawLast();
+  $('count').textContent = release?.status === 'running' ? `Releasing: ${release.steps[release.step]}` : active ? `${BUILD[active.build.status]}: ${name(active)}` : play ? `${play} ready for you to test` : ready ? `${ready} waiting for your decision` : release?.status === 'failed' ? 'The release needs you' : release?.waiting ? 'Ready to release when you are' : 'Nothing is waiting for you';
+  if (!items.some(p => p.id === selected) && !pageFor(selected)) {
+    selected = GROUPS.flatMap(([s]) => items.filter(p => p.status === s))[0]?.id ?? null;
+  }
+  $('list').replaceChildren(...GROUPS.flatMap(([status, title]) => {
+    const group = items.filter(p => p.status === status);
+    return group.length ? [el('h2', { textContent: title }), ...group.map(p => {
+      const d = p.proposal?.devLead;
+      const b = el('button', { type: 'button', onclick: () => show(p.id) }, name(p), el('small', { textContent: p.build ? (p.build.released ? 'Live' : BUILD[p.build.status]) : d ? `${d.size[0].toUpperCase()}${d.size.slice(1)} · Dev lead: ${VERDICT[d.verdict].toLowerCase()}` : '' }));
+      b.className = `s-${p.status}`;
+      b.setAttribute('aria-current', p.id === selected);
+      return b;
+    })] : [];
+  }));
+  const extra = (id, title, small, status) => {
+    const b = el('button', { type: 'button', className: status, onclick: () => show(id) }, title, el('small', { textContent: small }));
+    b.setAttribute('aria-current', id === selected);
+    return b;
+  };
+  if (outside.length) $('list').append(el('h2', { textContent: 'Your own changes' }), ...outside.map(o => extra(`own:${o.id}`, o.name, { checking: 'Checking…', ready: 'Ready for you to test', failed: 'Needs you' }[o.status] ?? 'Not in the game yet', o.status === 'failed' ? 's-rejected' : 's-ready')));
+  if (release) {
+    const small = { running: `${release.steps[release.step]}…`, checking: 'Checking a version…', checked: 'Checked and ready', failed: 'Needs you' }[release.status] ?? (release.waiting ? 'Changes ready to release' : 'Everything is live');
+    $('list').append(el('h2', { textContent: 'Release and ideas' }), extra('release', 'Choose and release', small, release.status === 'failed' ? 's-rejected' : release.waiting ? 's-ready' : 's-approved'));
+  }
+  if (ideas) {
+    const small = { running: `${ideas.steps[ideas.step]}…`, failed: 'Something went wrong' }[ideas.status] ?? 'Ask for more';
+    $('list').append(extra('ideas', 'Get new ideas', small, ideas.status === 'running' ? 's-changes_requested' : ''));
+  }
+  const page = pageFor(selected);
+  if (page) { $('detail').replaceChildren(page); return; }
+  const item = items.find(p => p.id === selected);
+  $('detail').replaceChildren(...(item ? detail(item) : [el('h2', { textContent: 'No proposals yet' }), el('p', { textContent: 'Choose “Get new ideas” to start.' })]));
+}
+
+// The two steps that are about the whole game rather than one proposal
+const PAGES = {
+  release: () => release && releasePage(),
+  ideas: () => ideas && ideasPage(),
+};
+
+const pageFor = id => (id?.startsWith('own:') ? ownPage(outside.find(o => `own:${o.id}` === id)) : PAGES[id]?.());
+
+const layout = (title, lead, body, side) => el('div', { className: 'proposal' },
+  el('div', { className: 'read' }, el('h2', { textContent: title }), el('p', { className: 'lead', textContent: lead }), ...body),
+  el('aside', { className: 'side' }, el('section', { className: 'box decision' }, ...side)));
+
+function steps(run, finished) {
+  return el('ol', { className: 'stages' }, ...run.steps.map((title, i) => {
+    const now = run.status === 'running' && i === run.step;
+    const li = el('li', { className: finished || i < (run.step ?? -1) ? 'done' : now ? 'now' : '' }, el('b', { textContent: title }));
+    if (now) {
+      const clock = el('span', { className: 'clock', textContent: elapsed(run.startedAt) });
+      clock.dataset.since = run.startedAt;
+      li.append(' ', clock, ...(run.activity ?? []).slice(-3).map(a => el('small', { textContent: a.text })));
+    }
+    return li;
+  }));
+}
+
+function actionButton(label, url, body, sure, className = 'primary') {
+  const message = el('p', { id: 'message' });
+  message.setAttribute('role', 'status');
+  return [el('div', { className: 'actions' }, el('button', { type: 'button', className, textContent: label, onclick: () => {
+    if (!sure || confirm(sure)) send(url, { ...body, note: $('note')?.value ?? '' }, message, () => { delete notes[selected]; leaveOut = null; });
+  } })), message];
+}
+
+let leaveOut = null; // changes Ben has unticked; null until he touches the list
+const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
+
+function changeRow(c, out, locked) {
+  const box = el('input', { type: 'checkbox', id: `c-${c.sha}`, checked: !out.includes(c.sha), disabled: locked || !c.optional, onchange: () => {
+    leaveOut = box.checked ? out.filter(s => s !== c.sha) : [...out, c.sha];
+    drawProgress();
+    $(`c-${c.sha}`)?.focus();
+  } });
+  const kind = c.proposal ? 'Feature' : c.own && c.optional ? 'Your change' : c.optional ? 'Fixes' : 'Always included';
+  return el('label', { className: `change${out.includes(c.sha) ? ' out' : ''}`, htmlFor: box.id }, box, el('span', {},
+    el('b', { textContent: c.title }), el('small', { textContent: `${kind}, added ${ago(c.at)}` }),
+    ...(c.summary ? [el('span', { className: 'about', textContent: c.summary })] : []),
+    ...(c.details.length ? [el('ul', { className: 'about' }, ...c.details.map(t => el('li', { textContent: t })))] : [])));
+}
+
+function releasePage() {
+  const r = release;
+  const game = r.changes.filter(c => c.game);
+  const choices = game.filter(c => c.optional);
+  const going = r.status === 'running';
+  const busy = going || r.status === 'checking';
+  const retry = r.status === 'failed' && r.failed === 'running';
+  const saved = (r.leaveOut ?? []).filter(s => choices.some(c => c.sha === s));
+  const out = busy || retry ? saved : (leaveOut ?? saved).filter(s => choices.some(c => c.sha === s));
+  const checked = r.status === 'checked' && sameSet(out, saved);
+  const count = choices.length - out.length;
+  const link = (href, text, className = '') => el('a', { href, target: '_blank', rel: 'noopener', textContent: text, className });
+  const sure = 'Release to players?\n\nThis publishes this version’s code, plus the proposals and decisions saved with it, to the public GitHub repository. Then it replaces the live game.';
+  const tabs = [
+    ['Choose changes', () => el('div', {}, ...(choices.length ? choices.map(c => changeRow(c, out, busy || retry)) : [el('p', { textContent: 'There are no new features or fixes since the last release.' })]))],
+    ['Always included', () => el('div', {}, el('p', { textContent: 'These hold the game and its checks together, so they can’t be left out.' }), ...r.changes.filter(c => !c.optional).map(c => changeRow(c, [], true)))],
+    ['How it works', () => el('div', {}, ...bullets('From choice to live', ['You choose the changes.', 'The page puts that exact version together and runs every test on it.', 'You play it, then press Release.', 'It’s published to your public GitHub repository and tested again there.', 'It goes live on Railway, and the page checks the live site.'], 'ol', 'steps'), el('p', { textContent: 'Anything you leave out stays in your copy of the game and waits here for next time.' }))],
+    ['Past releases', () => el('div', {}, ...(r.history.length ? r.history.flatMap(h => bullets(new Date(h.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }), h.names)) : [el('p', { textContent: 'Nothing has been released from here yet.' })]))],
+  ];
+  const verdict = going ? ['Releasing now', 'b-building'] : r.status === 'checking' ? ['Checking this version', 'b-building']
+    : r.status === 'failed' && (retry || sameSet(out, saved)) ? [retry ? 'Release stopped' : 'This version can’t go out', 'b-failed']
+    : checked ? ['Ready to release', 'b-ready'] : r.waiting ? ['Choose what goes out', 'b-building'] : ['Everything is live', 'b-ready'];
+  const side = [
+    el('p', { className: `verdict ${verdict[1]}`, textContent: verdict[0] }),
+    ...(r.waiting && !going && !retry ? [el('p', { textContent: `${count} of ${choices.length} features and fixes chosen${out.length ? `. ${out.length} will wait.` : '.'}` })] : []),
+    ...(r.status === 'checking' ? [el('p', { className: 'status', textContent: `${r.activity?.at(-1)?.text ?? ''}…` })] : []),
+    ...(r.status === 'failed' && verdict[1] === 'b-failed' ? [el('p', { className: 'status', textContent: r.error })] : []),
+    ...(going || retry || (r.status === 'done' && !r.waiting) ? [steps(r, r.status === 'done')] : []),
+    ...(r.link && (going || retry || r.status === 'done') ? [el('p', {}, link(r.link, 'See it on GitHub', 'link'))] : []),
+  ];
+  if (!r.ready) side.push(el('p', { className: 'notice', textContent: 'Railway isn’t set up for this game yet. Ask Claude to set it up.' }));
+  else if (retry) side.push(...actionButton('Try again', '/api/release', { action: 'release' }));
+  else if (checked) side.push(el('p', { textContent: 'Every test passed on this exact version.' }), link(r.preview, 'Open this version to test', 'play'), ...actionButton('Release to players', '/api/release', { action: 'release' }, sure));
+  else if (r.waiting && !busy) side.push(...actionButton('Check this version', '/api/release', { action: 'check', leaveOut: out }));
+  if (r.site && r.history.length && !busy) side.push(el('p', {}, link(r.site, 'Open the live game', 'link')));
+  return layout('Release', r.waiting ? 'Tick what should go to players. Anything you untick waits for a later release.' : 'Players have the latest version.', tabView(tabs), side);
+}
+
+// Work done by hand, or in another Claude session
+function ownPage(o) {
+  if (!o) return null;
+  const key = `own:${o.id}`;
+  const game = o.files.some(f => f.startsWith('public/'));
+  const field = el('input', { id: 'note', type: 'text', maxLength: 100, value: notes[key] ?? (o.branch && !o.unsaved ? o.name : ''), oninput: () => { notes[key] = field.value; } });
+  const label = [el('label', { htmlFor: 'note', textContent: 'Name for the release list' }), field];
+  const act = (text, action, className) => actionButton(text, '/api/outside', { action, id: o.id }, null, className);
+  const side = {
+    checking: [el('p', { className: 'verdict b-building', textContent: 'Checking' }), el('p', { textContent: 'Combining it with the latest game and running every test.' })],
+    ready: [el('p', { className: 'verdict b-ready', textContent: 'Ready for you to test' }), el('p', { textContent: 'It works with the latest game, and every test passed.' }),
+      el('a', { className: 'play', href: o.preview, target: '_blank', textContent: 'Open the game to test' }), ...label, ...act('Approve: add to the game', 'add')],
+  }[o.status] ?? [
+    el('p', { className: `verdict ${o.status === 'failed' ? 'b-failed' : 'b-building'}`, textContent: o.status === 'failed' ? 'There’s a problem' : 'Not in the game yet' }),
+    ...(o.status === 'failed' ? [el('p', { className: 'status', textContent: o.error })] : []),
+    ...(o.branch ? [...(o.unsaved ? label : []), ...act('Check it', 'check')] : [...label, ...act('Test and add', 'add')])];
+  return layout(o.name, o.branch ? `Found in a separate working copy, on the branch ${o.branch}.` : 'Found in your main folder, not saved to the game’s history yet.', [
+    ...bullets('Files changed', o.files),
+    el('p', { textContent: game ? 'This changes the game players see.' : 'This doesn’t change the game itself.' }),
+  ], side);
+}
+
+function ideasPage() {
+  const going = ideas.status === 'running';
+  const revising = items.filter(p => p.status === 'changes_requested');
+  const note = el('textarea', { id: 'note', value: notes.ideas ?? '', oninput: () => { notes.ideas = note.value; } });
+  return layout('Get new ideas', revising.length ? 'They’ll revise the proposals you sent back before adding anything new.' : 'The product manager writes two proposals, and the dev lead challenges them before you see them.', [
+    ...bullets('Waiting to be revised', revising.map(name)),
+    ...bullets('What happens', ['The product manager looks at the game, your goals in PRODUCT.md and your past decisions.', 'The dev lead checks each idea against the real code.', 'The product manager answers, and the dev lead has the final word.', 'The proposals appear under “Ready for you”. Nothing is built until you approve.'], 'ol', 'steps'),
+  ], [
+    el('p', { className: `verdict ${going ? 'b-building' : ideas.status === 'failed' ? 'b-failed' : 'b-ready'}`, textContent: going ? 'Working on it' : ideas.status === 'failed' ? 'They couldn’t finish' : ideas.status === 'done' ? 'New proposals are ready' : 'Ready when you are' }),
+    steps(ideas, ideas.status === 'done'),
+    ...(ideas.status === 'failed' ? [el('p', { className: 'status', textContent: ideas.error })] : []),
+    ...(going ? actionButton('Stop', '/api/ideas', { action: 'stop' }, null, '') : [
+      ...(revising.length ? [] : [el('label', { htmlFor: 'note', textContent: 'Theme (optional)' }), note]),
+      ...actionButton(revising.length ? 'Revise them' : 'Get new ideas', '/api/ideas', { action: 'start' })]),
+  ]);
+}
+
+function detail(item) {
+  const p = item.proposal;
+  if (!p) return [el('h2', { textContent: item.id }), el('p', { className: 'error', textContent: 'This file needs fixing before you can review it:' }), el('ul', {}, ...item.errors.map(t => el('li', { textContent: t })))];
+  const d = p.devLead;
+  const last = item.history.at(-1);
+  const cols = (left, right, className = 'cols even') => el('div', { className }, el('div', {}, ...left), el('div', {}, ...right));
+  const tabs = [
+    ['Pitch', () => cols([...para('The problem', p.problem), ...para('How you’ll know it worked', p.success)], bullets('What the player gets', p.experience, 'ol', 'steps'), 'cols')],
+    ['Evidence and limits', () => cols(para('Evidence', p.evidence), bullets('Not included', p.outOfScope))],
+  ];
+  if (d) tabs.push(
+    ['Dev lead', () => cols([el('h3', { textContent: VERDICT[d.verdict] }), el('p', { textContent: d.reason }), ...bullets('Must come first', d.dependsOn)], [...bullets('Risks', d.risks), ...bullets('You’d need to play-test', d.playtest)])],
+    ['Build plan', () => el('div', {}, ...bullets('How it would be built', d.approach, 'ol', 'split'))],
+    ['Tests', () => el('div', {}, ...bullets('What automated tests must prove', d.tests, 'ul', 'split'))]);
+  const b = item.build;
+  if (b?.summary) tabs.splice(0, 0, ['What was built', () => cols(
+    [el('h3', { textContent: 'From the builder' }), ...b.summary.split(/\n+/).filter(Boolean).map(t => el('p', { textContent: t.replace(/\*\*|^#+ /g, '') }))],
+    [...(b.review ? para(b.review.approved ? 'Dev lead review: approved' : 'Dev lead review: still has concerns', b.review.notes || 'No comments.') : []), ...bullets('What to check when you play', d?.playtest ?? []), ...bullets('Files changed', (b.files ?? []).map(f => (b.watched?.includes(f) ? `${f} (test or project file: worth a closer look)` : f)))])]);
+  if (p.discussion.length || item.history.length) tabs.push(['Discussion', () => el('div', {},
+    ...p.discussion.flatMap(m => para(FROM[m.from], m.text)),
+    ...bullets('Your past decisions', item.history.map(h => `${DECISION[h.decision]}, ${new Date(h.at).toLocaleString()}${h.note ? `: ${h.note}` : ''}`)))]);
+  const side = item.status !== 'draft' ? [
+    item.changedSinceDecision ? el('p', { className: 'box notice', textContent: `This changed after your last decision (${DECISION[last.decision].toLowerCase()}), so it needs a new one.` }) : null,
+    item.status === 'approved' && changing !== item.id ? null : el('section', { className: 'box' },
+      el('h3', { textContent: 'Dev lead says' }),
+      el('p', { className: `verdict ${d.verdict}`, textContent: VERDICT[d.verdict] }),
+      el('p', { textContent: d.reason })),
+    ...(item.status === 'approved' && changing !== item.id ? [buildBox(item)] : [form(item)]),
+  ] : [el('section', { className: 'box' }, el('h3', { textContent: 'With the dev lead' }), el('p', { textContent: 'You can decide once the dev lead has checked the latest version against the code.' }))];
+  return [el('div', { className: 'proposal' },
+    el('div', { className: 'read' }, el('h2', { textContent: p.title }), el('p', { className: 'lead', textContent: p.summary }), ...tabView(tabs)),
+    el('aside', { className: 'side' }, ...side.filter(Boolean)))];
+}
+
+let openTab = 'Pitch'; // kept while moving between proposals
+function tabView(tabs) {
+  const panel = el('div', { id: 'panel', tabIndex: 0 });
+  panel.setAttribute('role', 'tabpanel');
+  const bar = el('div');
+  bar.setAttribute('role', 'tablist');
+  const buttons = tabs.map(([title], i) => {
+    const b = el('button', { type: 'button', id: `tab-${i}`, textContent: title, onclick: () => open(i) });
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-controls', 'panel');
+    return b;
+  });
+  const open = i => {
+    openTab = tabs[i][0];
+    buttons.forEach((b, j) => { b.setAttribute('aria-selected', i === j); b.tabIndex = i === j ? 0 : -1; });
+    panel.setAttribute('aria-labelledby', `tab-${i}`);
+    panel.replaceChildren(tabs[i][1]());
+    panel.scrollTop = 0;
+  };
+  bar.onkeydown = e => {
+    const move = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!move) return;
+    const next = (buttons.indexOf(document.activeElement) + move + tabs.length) % tabs.length;
+    open(next);
+    buttons[next].focus();
+  };
+  bar.append(...buttons);
+  open(Math.max(0, tabs.findIndex(([title]) => title === openTab)));
+  return [bar, panel];
+}
+
+function form(item) {
+  const note = el('textarea', { id: 'note', value: notes[item.id] ?? '', oninput: () => { notes[item.id] = note.value; } });
+  const message = el('p', { id: 'message' });
+  message.setAttribute('role', 'status');
+  const button = (decision, label, className = '') => el('button', { type: 'button', textContent: label, className, disabled: item.status === decision, onclick: () => decide(item, decision, note, message) });
+  const title = ['approved', 'changes_requested', 'rejected'].includes(item.status) ? `Your decision: ${DECISION[item.status].toLowerCase()}` : 'Your decision';
+  return el('section', { className: 'box decision' }, el('h3', { textContent: title }),
+    el('label', { htmlFor: 'note', textContent: 'Note (needed unless you approve)' }), note,
+    el('div', { className: 'actions' }, button('approved', 'Approve and build', 'primary'), button('changes_requested', 'Ask for changes'), button('rejected', 'Reject')), message);
+}
+
+const RUNNING = ['building', 'checking', 'reviewing', 'combining'];
+const elapsed = since => { const s = Math.max(0, Math.round((Date.now() - new Date(since)) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+function stages(b) {
+  const now = { building: 1, checking: 2, reviewing: 3, ready: 4, combining: 6, kept: b.released ? 8 : b.combined && !b.combined.ok ? 6 : 7 }[b.status];
+  const clock = el('span', { className: 'clock', textContent: elapsed(b.startedAt) });
+  clock.dataset.since = b.startedAt;
+  return el('ol', { className: 'stages' }, ...['You approved the idea', b.round > 1 ? 'Build (changes from review)' : 'Build', 'Automated tests', 'Dev lead review', 'You test and approve', 'Added to your local copy', 'Whole game tested', 'Released to players'].map((title, i) => {
+    const li = el('li', { className: i < now ? 'done' : i === now ? 'now' : '' }, el('b', { textContent: title }));
+    if (i === now) { li.setAttribute('aria-current', 'step'); if (RUNNING.includes(b.status)) li.append(' ', clock, ...b.activity.slice(-3).map(a => el('small', { textContent: a.text }))); }
+    return li;
+  }));
+}
+
+// After a feature is added: what the factory does now, and what you can do
+function whatNext(released) {
+  const find = (...s) => items.find(p => s.includes(p.build?.status));
+  const go = (p, label) => el('div', { className: 'actions' }, el('button', { type: 'button', className: 'primary', textContent: label, onclick: () => show(p.id) }));
+  const test = find('ready');
+  const active = find(...RUNNING, 'queued');
+  const broken = find('failed');
+  const waiting = items.find(p => p.status === 'ready');
+  const [text, action] =
+    test ? [`“${name(test)}” is ready for you to test.`, go(test, 'Go and test it')]
+    : active ? [`“${name(active)}” is being built now. You’ll test it when it’s ready.`, go(active, 'Watch it build')]
+    : broken ? [`“${name(broken)}” failed to build and needs you.`, go(broken, 'See what went wrong')]
+    : waiting ? [`“${name(waiting)}” is waiting for your decision.`, go(waiting, 'Review it')]
+    : ['No other features are in line.', go({ id: 'ideas' }, 'Get new ideas')];
+  return [el('h3', { textContent: 'What happens next' }), el('p', { textContent: text }), ...(action ? [action] : []),
+    ...(p => (p ? [el('h3', { textContent: 'Live' }), el('p', { textContent: 'Players have this now.' })]
+      : [el('h3', { textContent: 'Still to do: release' }), el('p', { textContent: 'Players can’t see this yet.' }), go({ id: 'release' }, 'Go to release')]))(released)];
+}
+
+function buildBox(item) {
+  const b = item.build;
+  const status = b?.status;
+  const note = el('textarea', { id: 'note', value: notes[item.id] ?? '', oninput: () => { notes[item.id] = note.value; } });
+  const message = el('p', { id: 'message' });
+  message.setAttribute('role', 'status');
+  const act = async (action, sure) => {
+    if (sure && !confirm(sure)) return;
+    if (status === 'ready' && action === 'start' && !note.value.trim()) { message.textContent = 'Say what to fix.'; message.className = 'error'; note.focus(); return; }
+    await send('/api/builds', { id: item.id, action, note: note.value }, message, () => { delete notes[item.id]; });
+  };
+  const button = (label, action, className = '', sure) => el('button', { type: 'button', textContent: label, className, onclick: () => act(action, sure) });
+  const other = b?.waitingFor && name(items.find(p => p.id === b.waitingFor) ?? { id: b.waitingFor });
+  const text = {
+    queued: other ? `Next in line. It starts once you keep or drop “${other}”.` : 'Starting shortly.',
+    building: 'You can leave this page, but keep npm run review running.',
+    checking: 'You can leave this page, but keep npm run review running.',
+    reviewing: 'You can leave this page, but keep npm run review running.',
+    ready: b?.review?.approved ? 'Tests passed and the dev lead approved the code.' : 'Tests passed, but the dev lead still has concerns. See “What was built”.',
+    failed: b?.error, stopped: 'Nothing was added to the game.', dropped: 'The build was deleted. Nothing was added to the game.',
+    combining: 'Your feature is in. Checking that everything still works together.',
+    kept: b?.combined && !b.combined.ok ? `The combined game has a problem, so don’t release it yet.\n${b.combined.detail}` : '',
+  }[status] ?? 'Approved, but not built yet.';
+  const noteBox = label => [el('label', { htmlFor: 'note', textContent: label }), note];
+  const drop = button('Drop it', 'drop', '', 'Delete this build? Its work will be lost.');
+  const controls = {
+    queued: [button('Cancel', 'stop')], building: [button('Stop', 'stop')], checking: [button('Stop', 'stop')], reviewing: [button('Stop', 'stop')],
+    ready: [button('Approve: add to the game', 'keep', 'primary'), button('Ask for fixes', 'start'), drop],
+    failed: [button('Try again', 'start', 'primary'), drop], stopped: [button('Start again', 'start', 'primary'), drop], combining: [], kept: b?.combined && !b.combined.ok ? [button('Test again', 'recheck', 'primary')] : [], dropped: [button('Build again', 'start', 'primary')],
+  }[status] ?? [button('Start building', 'start', 'primary')];
+  const change = el('button', { type: 'button', className: 'link', textContent: 'Change my decision', onclick: () => { changing = item.id; draw(); } });
+  return el('section', { className: 'box decision' },
+    el('p', { className: `verdict b-${status}`, textContent: b?.released ? 'Live' : BUILD[status] ?? 'Approved' }),
+    ...(['ready', 'kept', ...RUNNING].includes(status) ? [stages(b)] : []),
+    ...(text ? [el('p', { className: 'status', textContent: text })] : []),
+    ...(status === 'ready' ? [el('a', { className: 'play', href: b.preview, target: '_blank', textContent: 'Open the game to test' }), ...noteBox('What should be fixed?')] : []),
+    ...(status === 'failed' ? noteBox('Note for the builder (optional)') : []),
+    ...(status === 'kept' ? whatNext(b.released) : []),
+    ...(controls.length ? [el('div', { className: 'actions' }, ...controls)] : []), message, ...(['kept', 'combining', 'ready'].includes(status) ? [] : [change]));
+}
+
+async function send(url, body, message, done) {
+  const buttons = [...document.querySelectorAll('.actions button')];
+  buttons.forEach(b => { b.disabled = true; });
+  message.className = '';
+  message.textContent = 'Working…';
+  try {
+    const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const reply = await res.json();
+    if (!res.ok) throw new Error(reply.error);
+    done();
+    ({ items, release, ideas, outside } = reply);
+    draw();
+  } catch (e) {
+    buttons.forEach(b => { b.disabled = false; });
+    message.textContent = e instanceof TypeError ? 'That didn’t work. Is the review server still running?' : e.message;
+    message.className = 'error';
+  }
+}
+
+async function decide(item, decision, note, message) {
+  const say = (text, bad) => { message.textContent = text; message.className = bad ? 'error' : ''; };
+  if (decision !== 'approved' && !note.value.trim()) { say('Add a note so the product manager knows why.', true); note.focus(); return; }
+  const buttons = [...document.querySelectorAll('.actions button')];
+  buttons.forEach(b => { b.disabled = true; });
+  say('Saving…');
+  try {
+    const res = await fetch('/api/decisions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: item.id, version: item.version, decision, note: note.value }) });
+    const body = await res.json();
+    if (!res.ok) throw Object.assign(new Error(body.error), { conflict: res.status === 409 });
+    delete notes[item.id];
+    changing = null;
+    ({ items, release, ideas, outside } = body);
+    draw();
+    $('message').textContent = `Saved: ${DECISION[decision].toLowerCase()}.`;
+  } catch (e) {
+    if (e.conflict) { await refresh(true); $('message').textContent = e.message; $('message').className = 'error'; return; }
+    buttons.forEach(b => { b.disabled = b.textContent === 'Approve' && item.status === 'approved'; });
+    say(e instanceof TypeError ? 'Not saved. Is the review server still running?' : `Not saved. ${e.message}`, true);
+  }
+}
+
+// A progress update must not lose your scroll position or keyboard focus
+function drawProgress() {
+  const panel = $('panel');
+  const place = panel?.scrollTop;
+  const old = document.activeElement;
+  const focused = old?.closest?.('.side, nav, [role=tablist]') ? old.textContent : null;
+  const cursor = old?.id === 'note' && old.isConnected ? [old.selectionStart, old.selectionEnd] : null;
+  const message = $('message')?.textContent;
+  const messageClass = $('message')?.className;
+  draw();
+  if (message && $('message')) { $('message').textContent = message; $('message').className = messageClass; }
+  if (cursor && $('note')) { $('note').focus(); $('note').setSelectionRange(...cursor); return; }
+  if ($('panel')) $('panel').scrollTop = place;
+  if (focused) [...document.querySelectorAll('.side button, .side a, nav button, [role=tab]')].find(e => e.textContent === focused)?.focus();
+}
+
+let lastBody = '';
+function receive(body, force) {
+  const fresh = JSON.stringify(body);
+  if (!force && fresh === lastBody) return;
+  lastBody = fresh;
+  ({ release, ideas, outside } = body);
+  body = body.items;
+  const finished = body.find(p => p.build?.status === 'ready' && items.find(q => q.id === p.id)?.build?.status !== 'ready');
+  if (finished && (finished.id === selected || force)) { selected = finished.id; openTab = 'What was built'; }
+  items = body;
+  force ? draw() : drawProgress();
+}
+
+async function refresh(force) {
+  try {
+    const res = await fetch('/api/proposals');
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error);
+    receive(body, force);
+  } catch (e) { $('count').textContent = e instanceof TypeError ? 'Can’t reach the review server. Run npm run review.' : e.message; }
+}
+
+function connection(on) {
+  $('live').className = on ? 'on' : '';
+  $('live').textContent = on ? 'Live' : 'Reconnecting…';
+}
+
+refresh(true).then(() => {
+  // The server pushes every change. If the connection drops, check every few seconds until it is back.
+  let events;
+  const connect = () => {
+    events = new EventSource('/api/events');
+    events.onopen = () => connection(true);
+    events.onmessage = e => receive(JSON.parse(e.data));
+    events.onerror = () => connection(false);
+  };
+  connect();
+  setInterval(() => {
+    if (events.readyState === EventSource.OPEN) return;
+    refresh();
+    if (events.readyState === EventSource.CLOSED) connect();
+  }, 2000);
+});
+setInterval(() => document.querySelectorAll('.clock').forEach(c => { c.textContent = elapsed(c.dataset.since); }), 1000);
+setInterval(drawLast, 15000);
+</script>
+</body>
+</html>

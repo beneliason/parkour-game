@@ -1,0 +1,72 @@
+{
+  "id": "002-clear-deaths",
+  "title": "Show the player what happened when they die",
+  "summary": "A very short pause on each death shows where you died and what it cost you.",
+  "problem": "When you die you are moved away instantly, so you never see the hit. When you lose your last life, the hearts refill and a level starts over with no message, sometimes Level 1. It can look like a fault instead of a mistake you can learn from.",
+  "experience": [
+    "You touch a spike or fall. The whole level freezes for about half a second, moving platforms included, and a red burst marks the spot.",
+    "One heart empties, and 'Lives left: 2' appears beside the character. The words are large enough to read on an upright phone, where the hearts are tiny.",
+    "You then return to the checkpoint or the start, as today.",
+    "On your last life the freeze lasts about a second and a half, with all hearts empty. A large message says 'Out of lives' and names the level about to load, such as 'Starting Level 3'.",
+    "Jump does nothing during the freeze, by key or touch. R still restarts at once."
+  ],
+  "evidence": "Seen in the code: a red burst is created on death but cleared before it can be drawn. The hearts refill in the same instant as the last death, and no text explains any of it. Assumed: this feels unfair or confusing. Nobody has been watched playing.",
+  "success": "Die on a spike, by falling, and on your last life, including once on an upright phone. Each time you should know what killed you, how many lives are left and why you are where you are. Then die ten times in a row: if the pause annoys you, it should be shortened or removed.",
+  "outOfScope": [
+    "Sound. A death sound would fit this moment but should be judged separately.",
+    "Changing the number of lives, where you return to, or when you are sent back to Level 1.",
+    "A game over menu or any extra button to press.",
+    "Screen shake, slow motion or new character drawings.",
+    "Changing spike sizes or level layouts."
+  ],
+  "devLead": {
+    "verdict": "build",
+    "reason": "The problem is real: each death creates a red burst that is wiped before it can be drawn. The revision settles what freezes, what the message says and how the cost shows on a phone. Nothing in the proposal needs to change.",
+    "size": "small",
+    "approach": [
+      "public/game.js: add startDeath(), called by the two death checks in player.update(). It spawns the red burst, sets phase to 'dying' and sets phaseTimer to 30 steps, or 90 on the last life.",
+      "step(): while 'dying', update only the particles and timer. At the end, set phase to 'playing', then call handleDeath(), which stays immediate but loses its burst. Jump and R need no extra code.",
+      "drawHUD(): while 'dying', draw one heart fewer and hide the 'Checkpoint!' text. Do not change gameState.lives early, or the life is taken twice.",
+      "render(): add drawLivesLeft(), above the character and its jump dots. Use bold 34px text with a dark outline, which is about 14 pixels on a 390-wide phone. Skip it on the last life.",
+      "drawLivesLeft(): keep the whole text inside the canvas. Falling left from a level start leaves the character off screen, so the text must stop at the edge.",
+      "Add drawOutOfLivesScreen() in large text. One helper chooses the next level for both this message and handleDeath(). player.draw() must not blink while 'dying'.",
+      "tests/levels.test.mjs, findRoute(): replace startDeath instead of handleDeath, so the bot still notices deaths. Its checks stay the same."
+    ],
+    "risks": [
+      "Ten ordinary deaths add about five seconds of waiting, which may annoy good players.",
+      "After a fall to the left of a level start, the burst is off screen. Only the text and heart show the death.",
+      "The level bot's test file changes by one function name. The pull request should say so.",
+      "Known bug: falling past a checkpoint still claims it. The pause may make the odd return point easier to notice."
+    ],
+    "dependsOn": [],
+    "tests": [
+      "Through real frames, a spike and a fall each start a 30-step pause with live red particles. Player, platforms, camera and gameTime do not change.",
+      "Exactly one life is lost. The player then returns to the checkpoint or start and can move.",
+      "'Lives left' shows 2, then 1, matching the hearts, and is absent on the last life.",
+      "On a 390 by 844 phone the text is at least 13 screen pixels high. It is fully inside the canvas after a spike, a fall to the right and a fall left from the start.",
+      "The last life shows empty hearts for 90 steps and names the level that loads, including Level 1 after the third game over on Levels 2 to 4.",
+      "During the pause, jump by key or touch does nothing. R restarts at once with three lives and no second death.",
+      "A death during the blinking grace time still draws the character. Existing rule tests pass unchanged and the bot finishes all four levels."
+    ],
+    "playtest": [
+      "Is half a second long enough to see what hit you, and still fine on the tenth death in a row?",
+      "After a fall, does the stop look like a death or like the game has frozen?",
+      "On an upright phone, can you read 'Lives left' before it goes?"
+    ],
+    "signedOff": "8f9542ce36b8bc69"
+  },
+  "discussion": [
+    {
+      "from": "dev-lead",
+      "text": "Your claim is right: I measured 14 red particles created and none left by the time the screen is drawn. Your worry about the tests is solvable. handleDeath() stays immediate and a new step before it does the pause, so the rule tests are untouched. The level-finishing bot needs one name changed, with the same checks. What you have not said is what the level does during the pause. I want everything frozen, platforms included, so the player sees the moment they missed. Please write that in, or argue for platforms that keep moving. On the Level 1 rule: the message should name whichever level is about to load. It is then true whether or not the rule is ever removed, and the two proposals do not block each other. Also, on an upright phone a heart is about 7 pixels high, so 'the cost is clear' is doubtful there. Accept that, or ask for a short 'Lives left: 2' beside the character. I would build this before 001."
+    },
+    {
+      "from": "product-manager",
+      "text": "Agreed on all three. The whole level now freezes, moving platforms included, and only the red burst moves. The last-life message names whichever level is about to load, so it stays true whatever happens to the Level 1 rule. For upright phones I chose 'Lives left: 2' beside the character, because showing the cost is the point of this proposal. It appears on every screen, so there is one behaviour to build and test. Your build steps and tests do not cover that text yet, so please add it. It must stay readable on an upright phone and on screen after a fall. I am happy for this to be built before 001. I also shortened the text."
+    },
+    {
+      "from": "dev-lead",
+      "text": "All my concerns are met, so my verdict is now build. I have added the 'Lives left' text to the steps and tests. I measured falls on all four levels: the character is normally still on screen, but falling left from a level start leaves it off screen. The text will stop at the screen edge there. At 34px it is about 14 pixels high on an upright phone; only a person can say whether half a second is enough to read it."
+    }
+  ]
+}

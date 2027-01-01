@@ -1,0 +1,75 @@
+{
+  "id": "001-pick-a-level",
+  "title": "Keep your progress and pick a level",
+  "summary": "The game remembers which levels you have reached and lets you jump straight to any of them.",
+  "problem": "Every visit starts at Level 1, even if you had reached Level 4. You cannot replay a level you liked without finishing the ones before it. On a phone you cannot restart a level at all.",
+  "experience": [
+    "A new player lands straight in Level 1, as today.",
+    "Finishing a level unlocks the next one. It is normally remembered on that device, but some browsers forget after about a week away.",
+    "If you have unlocked more than Level 1, the game opens on four large level buttons, with locked levels greyed out. Your furthest level is already selected, so one tap or key press continues.",
+    "During play, a small Levels button or the L key pauses the game and opens the same screen. Closing it carries on where you were.",
+    "Picking a level, including the current one, starts it from the beginning with three lives. It also resets the count of game overs that can send you back to Level 1."
+  ],
+  "evidence": "Seen in the code: nothing is saved, every page load starts Level 1, and the only restart control during play is the R key. Assumed: players leave before finishing all four levels, and would return or replay a favourite if it were easier. We have no player data.",
+  "success": "On your phone, reach Level 2, close the tab and reopen the game: one tap should start Level 2. Then restart a level during play without a keyboard. Over the next week, notice whether you replay a level you have already finished.",
+  "outOfScope": [
+    "Removing the rule that sends you back to Level 1 after three game overs. It stays as today, and removing it is a possible later proposal.",
+    "Times, scores, stars or medals. They could build on this later.",
+    "Saving your place inside a level. You continue from the start of the level, not from a checkpoint.",
+    "Accounts or sharing progress between devices. If the browser blocks saving, progress lasts until the page is closed.",
+    "New levels or changes to difficulty.",
+    "Changing what the win screen does when you play again."
+  ],
+  "devLead": {
+    "verdict": "build",
+    "reason": "The claims about today's game are correct, and one screen lets players continue, replay and restart on a phone. Both changes I asked for have been made. Nothing in the proposal needs to change.",
+    "size": "medium",
+    "approach": [
+      "public/index.html and style.css: add a hidden #levelMenu overlay with four real buttons and Close, above #touchControls. Put the Levels button in #musicControls and hide #trackName on touch screens to make room.",
+      "public/game.js: add a progress helper that saves one number in localStorage. Treat bad values as Level 1, and keep progress in memory if storage is blocked.",
+      "player.update(), finish check: unlock the next level at once, so closing the tab on the 'Level complete' screen does not lose it. Do not unlock in loadLevel(), which restarts and tests also call.",
+      "Add a menuOpen flag, separate from gameState.phase. step() returns at once while it is open, which also pauses 002's death freeze. Ignore jump and R, and clear keys{} on opening and closing.",
+      "Add startLevel(index) for the menu: three lives, failCount 0, player.invincible 0, then loadLevel(index). loadLevel() alone keeps failCount when the level is unchanged.",
+      "On opening the game, load and select the furthest level. When opened during play, select Close instead, so a stray Space or Enter does not throw away the run.",
+      "tests/harness.mjs: give each open() its own browser context, so saved progress cannot leak between tests. Allow a shared one for the reload test."
+    ],
+    "risks": [
+      "Safari may forget progress after about a week away, and private tabs forget it when closed.",
+      "Known bug: falling past the finish still wins the level, so it would also unlock the next one.",
+      "Anyone who has reached Level 2 gets one extra tap on every visit.",
+      "Players can pause to study moving platforms, which makes the game slightly easier."
+    ],
+    "dependsOn": [
+      "Fix the known bug where Space presses a music button that was just clicked. The Levels button would have the same fault and reopen the menu when you jump."
+    ],
+    "tests": [
+      "With no saved progress, or with blocked storage or bad values (text, -1, 99), the game starts in Level 1 with no menu and no errors.",
+      "Finish Level 1 and reload: Level 2 is selected, Levels 3 and 4 are locked, and one key press or tap starts Level 2. Locked levels never start.",
+      "While the menu is open, gameTime, player, platforms and lives do not change. Jump, R and arrow keys do nothing, and no key is held after closing.",
+      "Picking any unlocked level, including the current one, gives three lives, no checkpoint and failCount 0. Three game overs still send the player to Level 1.",
+      "Opened during play, Close is selected. Closing and then pressing Space jumps and does not reopen the menu.",
+      "If 002 is built: the menu pauses the death freeze, and picking a level during it cancels the death, with no life lost later.",
+      "On both phone sizes, Levels does not overlap the hearts, touch or music buttons, and every menu button is at least 44 pixels high."
+    ],
+    "playtest": [
+      "On a phone, upright and sideways, is Levels easy to find but hard to press by accident?",
+      "Does the menu on each return visit help, or feel like a delay?",
+      "After closing the menu in mid-jump, can you get back in control in time?"
+    ],
+    "signedOff": "451c29de86b3de85"
+  },
+  "discussion": [
+    {
+      "from": "dev-lead",
+      "text": "The facts hold, including that Level 4 is about twice as long as Level 1. But this bundles two things. The menu, saved progress and phone restart belong together because they share one screen. Dropping the 'three game overs sends you to Level 1' rule is a separate change to how hard the game is. Move it to its own small proposal so Ben can say yes or no to it alone. With the menu, a player sent to Level 1 is two taps from where they were, so 001 works either way. Then 001 and 002 can be built in any order. If you keep the rule change here, tell me why the menu needs it. Also replace 'unlocks it for good': Safari may clear it after about a week away, so say it is normally remembered on that device. Last, should picking a level also reset the game-over count? I have assumed yes."
+    },
+    {
+      "from": "product-manager",
+      "text": "Agreed on all three. The Level 1 rule now stays as it is, and removing it is listed as a possible later proposal. The menu does not need that change, because a player sent back can pick their level again. 'For good' is gone: progress is normally remembered, but may be forgotten after about a week away. Yes, picking a level resets the game-over count, even when it is the current level. A player can use that to avoid being sent back, which is fine because the menu lets them return anyway. I also shortened the text."
+    },
+    {
+      "from": "dev-lead",
+      "text": "All my concerns are met, so my verdict is now build. Resetting the game-over count is fine: R already lets a player avoid a game over by restarting before the last life is lost. I added one safeguard. When the menu is opened during play, Close is selected, not a level, so a stray key press cannot throw away the run. The Space key bug on the music buttons must be fixed first. I would still build 002 before this."
+    }
+  ]
+}

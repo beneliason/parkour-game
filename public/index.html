@@ -9,6 +9,7 @@
 <body>
   <canvas id="gameCanvas"></canvas>
   <div id="musicControls">
+    <button id="levelsBtn" title="Pick a level (L)">Levels</button>
     <button id="muteBtn" title="Toggle music (M)">♪ ON</button>
     <span id="trackName">Rooftop Run</span>
     <button id="nextTrackBtn" title="Next track (N)">next ›</button>
@@ -20,6 +21,18 @@
     </div>
     <div id="touchRight">
       <button class="touch-btn touch-jump" id="btnJump">JUMP</button>
+    </div>
+  </div>
+  <div id="levelMenu" role="dialog" aria-modal="true" aria-label="Pick a level" hidden>
+    <div id="levelPanel">
+      <h1>Pick a level</h1>
+      <div id="levelButtons">
+        <button class="level-btn">Level 1</button>
+        <button class="level-btn">Level 2</button>
+        <button class="level-btn">Level 3</button>
+        <button class="level-btn">Level 4</button>
+      </div>
+      <button id="closeMenuBtn">Close</button>
     </div>
   </div>
   <script src="game.js"></script>

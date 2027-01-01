@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Frame Viewer</title>
+  <style>
+    body { background: #0d0d1f; color: #818cf8; font: 13px monospace; padding: 32px; text-align: center; }
+    #frames { display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; }
+    canvas { display: block; margin-bottom: 8px; border: 1px solid #2a2a4a; background: #111128; }
+    .animated { border-color: #f59e0b; }
+  </style>
+</head>
+<body>
+  <h1>Avatar Frame Viewer</h1>
+  <div id="frames"></div>
+  <script>
+    // Keep in step with public/game.js
+    const CELL_W = 160, CELL_H = 176, COLS = 4, RUN_FRAMES = 8, RUN_TICKS = 4;
+    const LABELS = [...Array.from({ length: RUN_FRAMES }, (_, i) => 'Run ' + (i + 1)), 'Jump launch', 'Jump air', 'Jump fall', 'Standing'];
+
+    const img = new Image();
+    img.src = '../public/avatar.png';
+
+    function addFrame(label, className = '') {
+      const wrap = document.createElement('div');
+      const canvas = document.createElement('canvas');
+      canvas.width = CELL_W;
+      canvas.height = CELL_H;
+      canvas.className = className;
+      wrap.append(canvas, label);
+      document.getElementById('frames').append(wrap);
+      return canvas.getContext('2d');
+    }
+
+    function drawCell(ctx, n) {
+      ctx.clearRect(0, 0, CELL_W, CELL_H);
+      ctx.drawImage(img, n % COLS * CELL_W, Math.floor(n / COLS) * CELL_H, CELL_W, CELL_H, 0, 0, CELL_W, CELL_H);
+    }
+
+    img.onload = () => {
+      const run = addFrame('Run (game speed)', 'animated');
+      let n = 0;
+      setInterval(() => drawCell(run, n++ % RUN_FRAMES), RUN_TICKS * 1000 / 60);
+      LABELS.forEach((label, i) => drawCell(addFrame(label), i));
+    };
+  </script>
+</body>
+</html>
