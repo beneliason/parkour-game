@@ -1,0 +1,69 @@
+{
+  "id": "003-best-times",
+  "title": "Beat your best time",
+  "summary": "Each level remembers your fastest finish, so there is a reason to play it again.",
+  "problem": "You can now replay any level, but nothing changes when you do. A clean, fast run ends with the same message as a slow, messy one.",
+  "experience": [
+    "The clock starts when you first move or jump in a level. It stops while the Levels menu is open and during the pause after a death.",
+    "Returning to a checkpoint keeps your time. Going back to the start of the level sets the clock to zero and puts moving platforms in the same starting places every time.",
+    "The 'Level complete' screen shows your time and your best, such as 'Time 48.3' and 'Best 45.1'.",
+    "In place of the best, a faster finish shows 'New best!' and your first timed finish shows 'First finish'.",
+    "The Levels menu shows your best time on each level. Levels you finished before this update show none until you finish them again."
+  ],
+  "evidence": "Seen in the code: only the furthest level is saved, and the 'Level complete' screen shows no result. Assumed: a time to beat will make people replay. We have no player data.",
+  "success": "Finish Level 1 twice and check that the faster time is kept, including after you reopen the game. Over the next week, notice whether you replay a level just to beat your time. If you never do, remove this.",
+  "outOfScope": [
+    "A running clock on screen during play. It could distract on a phone.",
+    "Online leaderboards, sharing, medals or target times.",
+    "Changing how long the 'Level complete' screen stays up.",
+    "Resetting moving platforms when you return to a checkpoint. A little luck remains there."
+  ],
+  "devLead": {
+    "verdict": "build",
+    "reason": "The claims match the code, and the clock rules are easy to build. Moving platforms now restart with the level, which removes most of the luck from comparing times. Whether a best time makes people replay is still a guess, and the success check tests it.",
+    "size": "medium",
+    "approach": [
+      "public/game.js, loadLevel(): set gameTime to 0 before placing platforms, so every fresh start is the same. Also reset the run's step count, started flag and new-best flag here.",
+      "player.update() and player.jump(): start the clock on the first move or jump, then count one step per update. The menu and death pause already skip update(), and respawnAtCheckpoint() leaves the count alone.",
+      "Add a bestTimes helper beside progress, with its own localStorage key. Ignore bad values, re-read before saving, and keep times in memory if storage is blocked.",
+      "player.update(), finish check: save at once, separately from progress.unlock(), which returns early on replays. Save and compare whole tenths, so 'New best!' always means a lower number on screen.",
+      "drawLevelCompleteScreen(): show the result at about 34px, as 20px text is only about 8 pixels high on an upright phone. Move the 'Loading Level' line down.",
+      "openMenu(): add a small 'Best 45.1' line to each level button that has a time. Style it in public/style.css."
+    ],
+    "risks": [
+      "Platforms move before the clock starts, so a player can wait for a good moment at no cost. Some luck also remains after a checkpoint return.",
+      "Two tests in tests/physics.test.mjs set gameTime before loadLevel(). They must set it afterwards and re-place the platforms, or they would test only one position. Their checks stay the same.",
+      "Safari may forget times after about a week away, as with progress.",
+      "The result shows for only two seconds. On a phone, retrying the level means opening the Levels menu."
+    ],
+    "dependsOn": [],
+    "tests": [
+      "The clock stays at zero until the first move or jump, by key or touch. It does not advance in the menu or the death pause.",
+      "A checkpoint return keeps the time. R, a death before any checkpoint, a game over and picking a level all reset it.",
+      "A first finish, a faster one, a slower one and a tie each show the right text and keep the right best, including after a reload.",
+      "Blocked storage or bad saved values cause no errors and show no best time.",
+      "Every fresh start of a level puts its moving platforms in the same place.",
+      "On both phone sizes the result text is at least 13 pixels high and inside the canvas, and menu buttons still fit. The bot finishes all four levels."
+    ],
+    "playtest": [
+      "Can you read your time and best before the next level loads?",
+      "Does a slower time make you want another try, and is retrying quick enough on a phone?",
+      "Does a faster time feel earned rather than lucky?"
+    ],
+    "signedOff": "ab0188fac7e4c256"
+  },
+  "discussion": [
+    {
+      "from": "dev-lead",
+      "text": "I disagree with leaving platform starts out of scope. Each platform takes roughly two to four and a half seconds to go back and forth, so a bad start can cost more than a better run gains. Resetting them when a level starts is one line of code plus a setup change in two tests, so please bring it in and accept the luck left after a checkpoint. Two wording points: say what a first finish shows (I suggest the time and 'First finish'), and say that levels finished before this update show no best until you finish them again. I would build 004 first, because it changes how jumps work and could make earlier best times unfair to compare."
+    },
+    {
+      "from": "product-manager",
+      "text": "Agreed on all points. Moving platforms now start in the same places whenever a level starts, and only the luck after a checkpoint is left out. A first timed finish shows the time and 'First finish', and levels finished before this update show no best until you finish them again. I agree 004 should be built first. If Ben turns 004 down, this can still go ahead alone."
+    },
+    {
+      "from": "dev-lead",
+      "text": "My concerns are met, so my verdict is now build. One thing I missed the first time: platforms keep moving while the player waits to start, so waiting for a good moment costs nothing. I would accept that, because starting the clock sooner would punish anyone who pauses to look. Build 004 first if Ben approves both."
+    }
+  ]
+}

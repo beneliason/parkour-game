@@ -368,3 +368,70 @@ test('if the tests pass after all, Claude is not used and the release is checked
   assert.equal(passed, 2);
   o.close();
 });
+
+// Writes up each request as the next free proposal number
+function writer(log, { hold = async () => {} } = {}) {
+  return async task => {
+    log.push(task.prompt);
+    await hold(task);
+    const all = path.join(task.cwd, 'proposals');
+    const names = (await readdir(all)).filter(f => /^\d{3}/.test(f)).sort();
+    if (!task.prompt.includes('dev-lead.md')) {
+      const id = `${String(names.length + 1).padStart(3, '0')}-asked`;
+      await writeFile(path.join(all, `${id}.json`), JSON.stringify(pitch(id)));
+    } else {
+      const file = path.join(all, names.at(-1));
+      const p = JSON.parse(await readFile(file, 'utf8'));
+      p.devLead = { verdict: 'build', reason: 'R', size: 'small', approach: [], risks: [], dependsOn: [], tests: [], playtest: [] };
+      p.discussion.push({ from: 'dev-lead', text: 'D' });
+      await writeFile(file, JSON.stringify(p));
+    }
+    return { cost: 1 };
+  };
+}
+
+test('bugs and features Ben asks for are written up in turn, checked by the dev lead, and left for him to decide', async () => {
+  const log = [];
+  const ideas = createIdeas({ root, dir, agent: writer(log) });
+  await assert.rejects(ideas.request({ kind: 'idea', title: 'x' }), /bug or feature/);
+  await assert.rejects(ideas.request({ kind: 'bug', title: ' ' }), /short title/);
+  await ideas.request({ kind: 'bug', title: 'Stuck in the wall', note: 'On level 2 I get stuck' });
+  await ideas.request({ kind: 'feature', title: 'A double coin' });
+  assert.deepEqual(ideas.view().requests.map(r => r.status), ['writing', 'waiting']);
+  await assert.rejects(ideas.start(), /writing up a request/);
+  await ideas.idle();
+  assert.deepEqual(ideas.view().requests, []);
+  assert.equal(log.length, 4);
+  assert.match(log[0], /bug to be fixed[\s\S]*Stuck in the wall[\s\S]*On level 2 I get stuck/);
+  assert.match(log[2], /feature[\s\S]*A double coin/);
+  const all = await load(dir);
+  assert.deepEqual(all.map(p => [p.status, p.proposal.request]), [['ready', 'bug'], ['ready', 'feature']]);
+});
+
+test('a request is never lost: it survives a failure, a stop and closing the page', async () => {
+  const log = [];
+  let hold = async () => { throw new Error('no connection'); };
+  const agent = writer(log, { hold: task => hold(task) });
+  const ideas = createIdeas({ root, dir, agent });
+  await ideas.request({ kind: 'bug', title: 'Stuck' }); await ideas.idle();
+  const [{ id, status, error }] = ideas.view().requests;
+  assert.deepEqual([status, error], ['failed', 'no connection']);
+
+  hold = ({ signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted'))));
+  const started = () => new Promise(r => { const n = log.length; const t = setInterval(() => { if (log.length > n) { clearInterval(t); r(); } }, 5); });
+  let wait = started();
+  await ideas.retry(id); await wait;
+  await ideas.stopRequest(id);
+  assert.equal(ideas.view().requests[0].error, 'You stopped this.');
+  wait = started();
+  await ideas.retry(id); await wait;
+  await ideas.close();
+
+  hold = async () => {};
+  const reopened = createIdeas({ root, dir, agent });
+  assert.deepEqual(reopened.view().requests.map(r => [r.title, r.status]), [['Stuck', 'waiting']]);
+  reopened.resume(); await reopened.idle();
+  assert.equal((await load(dir))[0].status, 'ready');
+  assert.deepEqual(reopened.view().requests, []);
+  assert.equal(await readFile(path.join(root, '.builds/requests.json'), 'utf8'), '[]\n');
+});

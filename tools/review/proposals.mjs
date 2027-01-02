@@ -4,6 +4,7 @@
 // {
 //   "id": "001-short-name",            same as the file name
 //   "title": "...",
+//   "request": "bug" | "feature",     only if Ben asked for it himself; written by the review page
 //   "summary": "...",                  one sentence: what the player gets
 //   "problem": "...",                  what is wrong or missing today
 //   "experience": ["..."],             what the player sees and does, in order

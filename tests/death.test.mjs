@@ -161,21 +161,49 @@ test('the last life freezes for 90 steps with empty hearts and names the level t
   assert.equal(s.lives, 3);
 });
 
-for (const level of [1, 2, 3]) {
-  test(`the third game over on Level ${level + 1} says it is starting Level 1`, async () => {
-    const page = await open();
-    const s = await page.evaluate(level => {
-      loadLevel(level);
-      gameState.failCount = 2;
-      gameState.lives = 1;
-      fallRight();
-      const shown = texts();
-      runFrames(2);
-      return { shown, level: gameState.level };
-    }, level);
-    assert.ok(s.shown.includes('Starting Level 1'), s.shown.join(', '));
-    assert.equal(s.level, 0);
-  });
+for (const level of [0, 1, 2, 3]) {
+  for (const between of [false, true]) {
+    const how = between ? 'with a checkpoint reached in between' : 'in a row';
+    test(`three game overs on Level ${level + 1} ${how} each name and restart that level`, async () => {
+      const page = await open();
+      const seen = await page.evaluate((level, between) => {
+        loadLevel(level);
+        const seen = [];
+        for (let gameOver = 0; gameOver < 3; gameOver++) {
+          if (between) {
+            player.x = checkpoints[0].x;
+            player.y = checkpoints[0].y - player.height;
+            frame();
+          }
+          const reached = gameState.checkpoint;
+          for (let life = 0; life < 2; life++) {
+            fallRight();
+            runFrames(30 / 60);
+          }
+          fallRight();
+          const message = texts().filter(t => t.startsWith('Starting Level'));
+          runFrames(90 / 60);
+          seen.push({
+            reached,
+            message,
+            phase: gameState.phase,
+            level: gameState.level,
+            lives: gameState.lives,
+            checkpoint: gameState.checkpoint,
+            flags: checkpoints.filter(cp => cp.reached).length,
+            atStart: player.x === LEVELS[level].startX,
+          });
+        }
+        return seen;
+      }, level, between);
+      const restarted = {
+        reached: between ? 0 : -1,
+        message: [`Starting Level ${level + 1}`],
+        phase: 'playing', level, lives: 3, checkpoint: -1, flags: 0, atStart: true,
+      };
+      assert.deepEqual(seen, [restarted, restarted, restarted]);
+    });
+  }
 }
 
 test('jump by key or touch does nothing during the pause', async () => {

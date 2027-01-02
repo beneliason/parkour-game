@@ -186,6 +186,11 @@ canvas {
   border-color: #1f2937;
   cursor: default;
 }
+.best-time {
+  display: block;
+  font-size: 16px;
+  font-weight: normal;
+}
 /* The focused button is the selected one */
 .level-btn:focus, #closeMenuBtn:focus {
   background: #4f46e5;

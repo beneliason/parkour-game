@@ -52,6 +52,11 @@
   .state::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--s); vertical-align: 1px; }
   .card.turn .state { --s: var(--c); } .state.working { --s: var(--cyan); } .state.working::before { animation: pulse 1.6s ease-in-out infinite; }
   .foot { flex: none; min-height: 44px; margin-top: 10px; border: 1px solid #62628f; border-radius: 8px; background: none; color: var(--text); font-size: 15px; font-weight: 600; cursor: pointer; } .foot:hover { background: var(--raised); }
+  .foot + .foot { margin-top: 8px; }
+  .form { max-width: 620px; } .form label { margin: 16px 0 6px; } .form textarea { min-height: 190px; }
+  .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; border: 0; margin: 8px 0 0; padding: 0; } .kinds legend { padding: 0; margin-bottom: 6px; color: var(--muted); font-size: 15px; }
+  .form .kinds label { display: grid; grid-template-columns: 20px 1fr; gap: 10px; margin: 0; padding: 10px 14px; border: 1px solid #62628f; border-radius: 8px; color: var(--text); cursor: pointer; } .kinds label:has(:checked) { border-color: var(--cyan); background: var(--raised); }
+  .kinds input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--cyan); } .kinds b { font: 600 16px/1.4 var(--round); } .kinds small { display: block; font-size: 14px; line-height: 1.4; color: var(--muted); }
   .foot.go { background: var(--green); border-color: var(--green); color: #04241a; } .foot.go:hover { background: #6ee7b7; }
 
   .shipped { height: 100%; overflow-y: auto; } .shipped > h3 { font-size: 18px; margin: 22px 0 10px; } .shipped .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
@@ -136,7 +141,7 @@
     main { padding: 12px 16px 0; } .scene { padding: 8px 16px 0; } .runner { display: none; } h1 { font-size: 20px; }
     nav { flex-basis: 100%; margin-left: 0; } nav button { min-height: 44px; padding: 6px 10px; } .board { grid-template-columns: 1fr; }
     .side { display: contents; } .side .decision { position: sticky; bottom: 0; z-index: 2; margin: 0 -16px; border-radius: 12px 12px 0 0; border-top: 1px solid var(--line); order: 3; }
-    .decision h3 { display: none; } .decision .actions { grid-template-columns: 1fr 1.5fr 1fr; gap: 8px; margin-top: 8px; } .decision .actions button.primary { grid-column: auto; font-size: 15px; }
+    .decision h3, .decision .steps { display: none; } .decision .actions { grid-template-columns: 1fr 1.5fr 1fr; gap: 8px; margin-top: 8px; } .decision .actions button.primary { grid-column: auto; font-size: 15px; }
     .decision textarea { min-height: 44px; height: 44px; } .decision label { margin-bottom: 4px; font-size: 14px; }
   }
   @media (prefers-reduced-motion: reduce) { .stages .now::before, .state.working::before { animation: none; } .card { transition: none; } .card:hover { transform: none; } }
@@ -193,6 +198,8 @@ function place(p) {
   return ['making', { failed: 'Build failed', stopped: 'Build stopped' }[b?.status] ?? 'Not built yet', b?.status === 'failed' ? 's-rejected' : 's-ready'];
 }
 
+const KIND = { bug: 'Your bug report', feature: 'Your feature request' };
+const REQUEST = { waiting: ['Waiting to be written up'], writing: ['Being written up'], failed: ['Needs another try', 's-rejected'] };
 const OWN = {
   waiting: ['making', 'Waiting to be checked'], checking: ['making', 'Running every test'], fixing: ['making', 'Claude is fixing it'], ready: ['test', BUILD.ready, 's-approved'], failed: ['making', 'Check failed', 's-rejected'],
 };
@@ -206,8 +213,9 @@ function entries() {
       const b = RUNNING.includes(p.build?.status) ? p.build : null;
       const out = column === 'added' && sending(going.find(c => c.proposal === p.id));
       return { id: p.id, title: name(p), column, status: out ? 'Being released' : status, colour, working: out || !!b, since: b?.startedAt,
-        about: b ? b.activity?.at(-1)?.text : p.status === 'ready' ? `${p.proposal.devLead.size[0].toUpperCase()}${p.proposal.devLead.size.slice(1)} build` : '' };
+        about: b ? b.activity?.at(-1)?.text : p.status === 'ready' ? [KIND[p.proposal.request], `${p.proposal.devLead.size} build`].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()) : '' };
     }),
+    ...(ideas?.requests ?? []).map(q => ({ id: `req:${q.id}`, title: q.title, column: 'ideas', status: REQUEST[q.status][0], colour: REQUEST[q.status][1], working: q.status === 'writing', since: q.startedAt, about: q.status === 'writing' ? q.steps[q.step] : KIND[q.kind] })),
     ...outside.map(o => {
       const [column, state, colour] = OWN[o.status] ?? ['making', 'Not checked yet', 's-ready'];
       const status = o.status === 'failed' && o.canFix ? { clash: 'Clashes with newer work', tests: 'Tests failed' }[o.canFix] : state;
@@ -239,10 +247,10 @@ function board(all) {
   return el('div', { className: 'board' }, ...COLUMNS.map(([column, title, empty]) => {
     const some = all.filter(e => e.column === column);
     const cards = some.map(card);
-    const f = foot[column];
+    const feet = [column === 'ideas' && ideas && ['Add a request', 'request'], foot[column]].filter(Boolean);
     return el('section', { className: 'column' }, el('h2', {}, title, el('span', { textContent: some.length || '' })),
       el('div', { className: 'cards' }, ...(cards.length ? cards : [el('p', { textContent: empty })])),
-      f ? el('button', { type: 'button', className: `foot ${f[2] ?? ''}`, textContent: f[0], onclick: e => (f[3] ? f[3](e.target) : show(f[1])) }) : null);
+      ...feet.map(f => el('button', { type: 'button', className: `foot ${f[2] ?? ''}`, textContent: f[0], onclick: e => (f[3] ? f[3](e.target) : show(f[1])) })));
   }));
 }
 
@@ -344,9 +352,10 @@ const PAGES = {
   released: () => releasedPage(),
   release: () => release && releasePage(),
   ideas: () => ideas && ideasPage(),
+  request: () => ideas && requestForm(),
 };
 
-const pageFor = id => (id?.startsWith('own:') ? ownPage(outside.find(o => `own:${o.id}` === id)) : PAGES[id]?.());
+const pageFor = id => (id?.startsWith('req:') ? requestPage(ideas?.requests?.find(q => `req:${q.id}` === id)) : id?.startsWith('own:') ? ownPage(outside.find(o => `own:${o.id}` === id)) : PAGES[id]?.());
 
 const layout = (title, lead, body, side) => el('div', { className: 'proposal' },
   el('div', { className: 'read' }, el('h2', { textContent: title }), el('p', { className: 'lead', textContent: lead }), ...body),
@@ -365,10 +374,10 @@ function steps(run, finished) {
   }));
 }
 
-function actionButton(label, url, body, sure, className = 'primary', message = el('p', { id: 'message' })) {
+function actionButton(label, url, body, sure, className = 'primary', message = el('p', { id: 'message' }), then = () => {}) {
   message.setAttribute('role', 'status');
   return [el('div', { className: 'actions' }, el('button', { type: 'button', className, textContent: label, onclick: () => {
-    if (!sure || confirm(sure)) send(url, { ...body, note: $('note')?.value ?? '' }, message, () => { delete notes[selected]; leaveOut = null; });
+    if (!sure || confirm(sure)) send(url, { ...(typeof body === 'function' ? body() : body), note: $('note')?.value ?? '' }, message, () => { delete notes[selected]; leaveOut = null; then(); });
   } })), message];
 }
 
@@ -464,6 +473,34 @@ function ownPage(o) {
     ...bullets('Files changed', o.files),
     el('p', { textContent: game ? 'This changes the game players see.' : 'This doesn’t change the game itself.' }),
   ], side);
+}
+
+// A bug or feature in Ben's own words
+function requestForm() {
+  const draft = notes.request ??= { kind: 'bug', title: '', text: '' };
+  const kind = (value, title, about) => el('label', { htmlFor: `kind-${value}` }, el('input', { type: 'radio', name: 'kind', id: `kind-${value}`, value, checked: draft.kind === value, onchange: () => { draft.kind = value; drawProgress(); } }),
+    el('span', {}, el('b', { textContent: title }), el('small', { textContent: about })));
+  const title = el('input', { type: 'text', id: 'title', maxLength: 120, value: draft.title, oninput: () => { draft.title = title.value; } });
+  const text = el('textarea', { id: 'note', maxLength: 5000, value: draft.text, oninput: () => { draft.text = text.value; } });
+  const bug = draft.kind === 'bug';
+  const kinds = el('fieldset', { className: 'kinds' }, el('legend', { textContent: 'What is it?' }), kind('bug', 'Bug', 'Something doesn’t work as it should'), kind('feature', 'Feature', 'Something new, or a change'));
+  return layout('Add a request', 'Write it in your own words. A sentence or two is enough.', [el('div', { className: 'form' }, kinds,
+    el('label', { htmlFor: 'title', textContent: 'Short title' }), title,
+    el('label', { htmlFor: 'note', textContent: bug ? 'What happens, where, and what should happen instead?' : 'What should the player be able to do or see?' }), text)], [
+    ...bullets('What happens next', ['The product manager writes it up as a plan.', bug ? 'The dev lead looks for the cause in the code.' : 'The dev lead checks it against the code.', 'You read the plan and decide. Nothing is built until you approve.'], 'ol', 'steps'),
+    ...actionButton('Add it', '/api/ideas', () => ({ action: 'request', kind: draft.kind, title: title.value }), null, 'primary', undefined, () => show(null)),
+  ]);
+}
+
+function requestPage(q) {
+  if (!q) return null;
+  const act = (text, action, className, sure) => actionButton(text, '/api/ideas', { action, id: q.id }, sure, className);
+  const remove = () => act('Remove it', 'remove', '', 'Remove this request?');
+  return layout(q.title, `${KIND[q.kind]}, added ${ago(q.at)}`, [...(q.text ? q.text.split(/\n+/).map(t => el('p', { textContent: t })) : [el('p', { textContent: 'No description.' })])], {
+    waiting: [el('p', { className: 'verdict b-building', textContent: 'Waiting to be written up' }), el('p', { textContent: ideas.status === 'running' ? 'They’re working on new ideas first. This starts by itself.' : 'Another request is ahead of it. This starts by itself.' }), ...remove()],
+    writing: [el('p', { className: 'verdict b-building', textContent: 'Being written up' }), steps({ ...q, status: 'running' }), el('p', { textContent: 'It comes back to the board as a plan for you to decide on.' }), ...act('Stop', 'stop-request', '')],
+    failed: (([again, message], [drop]) => [el('p', { className: 'verdict b-failed', textContent: 'Needs another try' }), el('p', { className: 'status', textContent: q.error }), again, drop, message])(act('Try again', 'retry', 'primary'), remove()),
+  }[q.status]);
 }
 
 function ideasPage() {
@@ -692,13 +729,14 @@ function drawProgress() {
   const scrolled = [...document.querySelectorAll('.cards, .shipped')].map(e => e.scrollTop);
   const old = document.activeElement;
   const focused = old?.closest?.('main, nav') ? old.textContent : null;
-  const cursor = old?.id === 'note' && old.isConnected ? [old.selectionStart, old.selectionEnd] : null;
+  const cursor = old?.id && old.isConnected && old.matches('textarea, input[type=text]') ? [old.selectionStart, old.selectionEnd] : null;
   const message = $('message')?.textContent;
   const messageClass = $('message')?.className;
   draw();
   document.querySelectorAll('.cards, .shipped').forEach((e, i) => { e.scrollTop = scrolled[i] ?? 0; });
   if (message && $('message')) { $('message').textContent = message; $('message').className = messageClass; }
-  if (cursor && $('note')) { $('note').focus(); $('note').setSelectionRange(...cursor); return; }
+  if (cursor && $(old.id)) { $(old.id).focus(); $(old.id).setSelectionRange(...cursor); return; }
+  if (old?.type === 'radio') { $(old.id)?.focus(); return; }
   if ($('panel')) $('panel').scrollTop = top;
   if (focused) [...document.querySelectorAll('main button, main a, nav button')].find(e => e.textContent === focused)?.focus();
 }

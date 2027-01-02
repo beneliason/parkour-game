@@ -36,13 +36,12 @@ const state = page => page.evaluate(() => ({
   level: gameState.level,
   lives: gameState.lives,
   checkpoint: gameState.checkpoint,
-  failCount: gameState.failCount,
   phase: gameState.phase,
   invincible: player.invincible,
 }));
 
 const fresh = level => ({
-  open: false, level, lives: 3, checkpoint: -1, failCount: 0, phase: 'playing', invincible: 0,
+  open: false, level, lives: 3, checkpoint: -1, phase: 'playing', invincible: 0,
 });
 
 const atStart = page => page.evaluate(() => player.x === LEVELS[gameState.level].startX);
@@ -145,7 +144,6 @@ for (const level of [0, 1, 2]) {
     const page = await game.open({ init: reachedLevel3 });
     await page.evaluate(() => {
       startLevel(1);
-      gameState.failCount = 2;
       gameState.lives = 1;
       gameState.checkpoint = 0;
       respawnAtCheckpoint();
@@ -157,7 +155,7 @@ for (const level of [0, 1, 2]) {
   });
 }
 
-test('three game overs on a picked level still send the player to Level 1', async () => {
+test('three game overs on a picked level keep the player on that level', async () => {
   const page = await game.open({ init: reachedLevel3 });
   await page.keyboard.press('Enter');
   const levels = await page.evaluate(() => {
@@ -168,7 +166,7 @@ test('three game overs on a picked level still send the player to Level 1', asyn
     }
     return levels;
   });
-  assert.deepEqual(levels, [2, 2, 0]);
+  assert.deepEqual(levels, [2, 2, 2]);
 });
 
 for (const how of ['Space', 'click']) {
