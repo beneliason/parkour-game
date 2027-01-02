@@ -37,8 +37,9 @@ test('the player always lands on vertically moving platforms', async () => {
       LEVELS[level].platforms.forEach((def, index) => {
         if (def.axis !== 'y') return;
         for (let i = 0; i < 300; i++) {
-          gameTime = i * 0.037;
           loadLevel(level);
+          gameTime = i * 0.037; // loading a level sets it to 0
+          for (const q of platforms) if (q.type === 'moving') placeMovingPlatform(q);
           spikes = [];
           const p = platforms[index];
           platforms = [p];
@@ -61,8 +62,9 @@ test('the player stays on a moving platform through a stutter', async () => {
   const lost = await page.evaluate(() => {
     let count = 0;
     for (let i = 0; i < 100; i++) {
-      gameTime = i * 0.041;
       loadLevel(3);
+      gameTime = i * 0.041; // loading a level sets it to 0
+      for (const q of platforms) if (q.type === 'moving') placeMovingPlatform(q);
       spikes = [];
       const p = platforms.find(q => q.type === 'moving' && q.axis === 'y' && q.range === 95);
       platforms = [p];

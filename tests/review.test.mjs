@@ -143,7 +143,7 @@ test('work moves across the board as its status changes, then into Released', as
   assert.equal(await move({ status: 'kept', released: true }), -1);
   // However much there is, nothing is pushed off the screen
   await page.evaluate(() => set(...Array.from({ length: 30 }, (_, i) => like(`Many ${i}`, 'approved', { status: 'kept' })), like('Old', 'approved', { status: 'kept', released: true })));
-  assert.ok(await page.$$eval('.foot', all => all.length === 2 && all.every(e => e.getBoundingClientRect().bottom <= innerHeight)), 'the buttons stay on screen');
+  assert.ok(await page.$$eval('.foot', all => all.length === 3 && all.every(e => e.getBoundingClientRect().bottom <= innerHeight)), 'the buttons stay on screen');
   // Released has its own view, holding fixes as well as features, and Back returns from an item
   const click = (where, label) => page.evaluate((w, t) => [...document.querySelectorAll(w)].find(b => b.firstChild.textContent === t).click(), where, label);
   await click('nav button', 'Released');
@@ -156,4 +156,31 @@ test('work moves across the board as its status changes, then into Released', as
   await click('nav button', 'Board');
   assert.equal((await columns()).length, 4);
   assert.deepEqual(page.errors, []);
+});
+
+test('Ben can add a bug or feature, and live updates do not disturb his typing', async () => {
+  const asked = [];
+  let tell = () => {};
+  const ideas = { view: () => ({ status: 'idle', steps: [], requests: asked.map((r, i) => ({ id: `r${i}`, kind: r.kind, title: r.title, text: r.note, at: new Date().toISOString(), status: 'writing', step: 0, steps: ['Product manager writes it up', 'Dev lead checks it'], startedAt: new Date().toISOString(), activity: [] })) }), onChange(f) { tell = f; }, async request(r) { asked.push(r); } };
+  const own = await start({ dir, ideas });
+  try {
+    const page = await browser.open();
+    await page.goto(`http://127.0.0.1:${own.address().port}/`, { waitUntil: 'load' });
+    await page.waitForFunction(() => document.querySelector('#live.on') && document.querySelector('.foot'), { polling: 50, timeout: 10000 });
+    await page.evaluate(() => [...document.querySelectorAll('.foot')].find(b => b.textContent === 'Add a request').click());
+    await page.evaluate(() => document.querySelector('#kind-feature').click());
+    await page.type('#title', 'Double');
+    await save({ ...proposal, summary: 'Changed while typing' });
+    await page.waitForFunction(() => items[0].proposal.summary === 'Changed while typing', { polling: 50, timeout: 5000 });
+    await page.keyboard.type(' coins');
+    await page.type('#note', 'Worth two');
+    await page.evaluate(() => [...document.querySelectorAll('.actions button')].find(b => b.textContent === 'Add it').click());
+    await page.waitForFunction(() => document.querySelector('.board'), { polling: 50, timeout: 5000 });
+    assert.deepEqual([asked[0].kind, asked[0].title, asked[0].note], ['feature', 'Double coins', 'Worth two']);
+    const card = await page.$$eval('.card', all => all.find(e => e.textContent.startsWith('Double coins')).textContent);
+    assert.match(card, /Being written up/);
+    await page.evaluate(() => [...document.querySelectorAll('.foot')].find(b => b.textContent === 'Add a request').click());
+    assert.equal(await page.$eval('#title', e => e.value), '', 'the form starts empty again');
+    assert.deepEqual(page.errors, []);
+  } finally { own.closeAllConnections(); own.close(); }
 });

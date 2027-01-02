@@ -18,6 +18,7 @@ Plain JavaScript canvas game with no build step. Everything in `public/` is depl
 
 ## Proposals
 - `/propose` runs the product manager and dev lead. They write `proposals/NNN-name.json`.
+- Ben's own bug reports and feature requests are added on the board. The product manager and dev lead (`tools/review/ideas.mjs`) turn each into a proposal, and Ben still approves it.
 - `proposals/decisions.json` holds Ben's decisions and is written only by the review page. Agents must never edit it.
 - Approving on the review page starts a builder (`tools/review/builder.mjs`) on a local `build/NNN-name` branch: build, automated tests, dev lead review, then Ben tests it and approves adding it to the current local branch. Nothing is pushed.
 - Ben's Release button (`tools/review/release.mjs`) pushes, opens a pull request, waits for its tests, merges, deploys `public/` to Railway from this computer and checks the live site. Agents never press it.

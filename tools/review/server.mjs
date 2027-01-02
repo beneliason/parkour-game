@@ -95,7 +95,9 @@ export function start({ port = 0, dir = DEFAULT_DIR, builder = null, releaser = 
           await (input.action === 'check-all' ? outside.checkAll() : input.action === 'fix' ? outside.fix(input.id, input.note) : input.action === 'stop' ? outside.stop(input.id) : input.action === 'check' ? outside.check(input.id, input.note) : outside.add(input.id, input.note));
         } else if (req.url === '/api/ideas') {
           if (!ideas) return send(400, { error: 'New ideas are turned off.' });
-          await (input.action === 'stop' ? ideas.stop() : ideas.start(input.note));
+          const act = { stop: () => ideas.stop(), start: () => ideas.start(input.note), request: () => ideas.request(input), retry: () => ideas.retry(input.id), remove: () => ideas.remove(input.id), 'stop-request': () => ideas.stopRequest(input.id) };
+          if (!Object.hasOwn(act, input.action)) return send(400, { error: 'Invalid request.' });
+          await act[input.action]();
         } else if (req.url === '/api/builds') {
           if (!builder) return send(400, { error: 'Building is turned off.' });
           await builder.act(input.id, input.action, input.note);
@@ -163,8 +165,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         },
         released: ids => builder.markReleased(ids),
       });
-      for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, async () => { outside.close(); await ideas.stop(); await builder.close(); process.exit(0); });
+      for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, async () => { outside.close(); await ideas.close(); await builder.close(); process.exit(0); });
       await start({ port, builder, releaser, ideas, outside }).catch(async e => { await builder.close(); throw e; });
+      ideas.resume();
       console.log(`Review proposals at http://127.0.0.1:${port}  (Ctrl+C to stop, which also stops any build)`);
     } catch (e) {
       console.error(e.code === 'EADDRINUSE' ? `Port ${port} is in use. Try: PORT=4174 npm run review` : e.message);

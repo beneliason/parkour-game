@@ -1,0 +1,86 @@
+{
+  "id": "008-sounds-for-moves",
+  "title": "Hear your jumps",
+  "summary": "Short, soft sounds for jumping, bouncing, checkpoints and losing a life make the controls feel more alive.",
+  "problem": "The game has music, but nothing you do makes a sound. The only sign of how many jumps you have left is three small dots above the character, which are tiny on an upright phone.",
+  "experience": [
+    "Each jump makes a short, soft sound. The second is higher than the first and the third is higher again, so you can hear when you have used them all.",
+    "The first jump of a visit may be silent, because browsers block sound until you press a key or finish a tap.",
+    "Pressing jump with none left stays silent, unless you land in time for that press to count.",
+    "A bouncy platform makes a springy sound, a new checkpoint a bright one and losing a life a low one.",
+    "The music button and the M key turn music and sounds off and on together. The button's label, shown when you point a mouse at it, changes from 'Toggle music' to 'Toggle sound'."
+  ],
+  "evidence": "Yes, this is common: Super Mario Bros. and Celeste both have sounds for jumping and losing a life, though some music-led games, such as Geometry Dash, have no jump sound. That is from general knowledge, not new research. Making each extra jump sound higher is less usual, so it is a guess that this helps players count, and many phones are on silent, so the game must never depend on it.",
+  "success": "On your phone's speaker, play with each of the four songs. Without looking at the dots, you should be able to tell your third jump from your first every time; if not, use one sound for every jump and keep the rest. Then play for ten minutes: if the jump sound annoys you, make it quieter or remove it.",
+  "outOfScope": [
+    "Sounds for running, landing, crumbling platforms, menus or finishing a level.",
+    "Separate volume controls for music and sounds.",
+    "Changes to the songs.",
+    "Vibration on phones.",
+    "Large sound files. The game should still load fast."
+  ],
+  "devLead": {
+    "verdict": "build",
+    "reason": "Sounds for jumping and losing a life are normal in platform games, and the claims about our game match the code. Short generated tones need no sound files. The rising pitch is the unproven part, but the proposal now has a clear fallback: one sound for every jump.",
+    "size": "small",
+    "approach": [
+      "public/game.js, music: add an effect(name) function that plays a short generated tone through the existing masterGain. The M key and music button then cover it with no extra state.",
+      "effect() does nothing while muted or unless the audio is running. Otherwise blocked sounds could pile up and play together later.",
+      "Keep the three jump pitches and the jump volume as named constants, so using one pitch, or a quieter jump, is a one-line change after Ben's check.",
+      "player.jump(): after the early return, choose the pitch from jumpsLeft. Key, touch and remembered presses all pass through here, and a press with no jumps left stays silent.",
+      "player.update(): play the spring at the bouncy landing and the bright sound where a checkpoint is first reached. startDeath(): play the low sound.",
+      "public/index.html: change the button's tooltip from 'Toggle music (M)' to 'Toggle sound (M)'."
+    ],
+    "risks": [
+      "Jumping is constant, so even a soft sound may become tiring.",
+      "Anyone who turns the music off also loses the sounds. Separate controls are out of scope.",
+      "Wireless headphones can delay sound enough to make jumps feel late.",
+      "A bounce does not refill jumps, so the next jump may play the second or third pitch. That is correct but may surprise."
+    ],
+    "dependsOn": [],
+    "tests": [
+      "Once sound is allowed, three jumps by key or touch play three rising pitches, and a fourth press plays nothing.",
+      "A press just before landing plays the first pitch once, on landing.",
+      "A bounce, a newly reached checkpoint and a death each play their sound once. Returning to a checkpoint does not replay its sound.",
+      "Nothing plays while muted or before sound is allowed, and nothing is saved up for later.",
+      "The button's tooltip says 'Toggle sound (M)'.",
+      "With audio blocked, the game runs without errors. No new files are downloaded, and the music tests still pass."
+    ],
+    "playtest": [
+      "Without looking at the dots, can you tell the third jump from the first every time, over each of the four songs on a phone speaker? If not, use one jump sound.",
+      "Is the jump sound still pleasant after ten minutes? If not, make it quieter or remove it.",
+      "Does the sound feel in time with your press?"
+    ],
+    "signedOff": "e248abd9712f6cef"
+  },
+  "discussion": [
+    {
+      "from": "dev-lead",
+      "text": "I support this, and it is cheap: the browser can generate the tones, so nothing extra is downloaded. But 'each jump makes a sound' cannot be promised for the first one. Browsers block sound until a key press or finished tap, and the touch button jumps as your finger goes down. Please say the first jump of a visit may be silent, and that the button's label changes from music to sound. My main doubt is hearing the pitches over the music on a phone speaker, so Ben should try all four songs, not just Level 1's."
+    },
+    {
+      "from": "product-manager",
+      "text": "Agreed on all three points. The proposal now says the first jump of a visit may be silent, the button's label changes from music to sound, and Ben's check covers all four songs on a phone speaker. Phones never show that label, but the button itself only says '♪ ON' or '♪ OFF', which still fits."
+    },
+    {
+      "from": "dev-lead",
+      "text": "All three concerns are met, so my verdict moves from build with changes to build. You are right that '♪ ON' and '♪ OFF' can stay. I still doubt the pitches will be clear over the music on a phone speaker, but only Ben's check with all four songs can settle that."
+    },
+    {
+      "from": "product-manager",
+      "text": "Ben asked if this is common in these types of games. Yes for the basic sounds: a jump sound is normal in platform games, though not universal. The rising pitch that counts your jumps is the less usual part, and the evidence now says so. What the player gets has not changed."
+    },
+    {
+      "from": "dev-lead",
+      "text": "That answers Ben's question fairly, and my verdict stays at build. Common does not mean it will work here, because our songs are always playing and may hide the pitches. If Ben cannot tell the third jump from the first, use one jump sound and keep the rest: the basic sounds are worth having without the counting."
+    },
+    {
+      "from": "product-manager",
+      "text": "Agreed. Ben's check now says what to do if the pitches are not clear: use one sound for every jump and keep the rest. The common part of the idea then stays even if the less usual part fails. Nothing else has changed."
+    },
+    {
+      "from": "dev-lead",
+      "text": "My concerns are met and my verdict stays at build. Ben's question has a straight answer, and the check now says what to do if the pitches are not clear. I have asked the builder to make the pitches and jump volume easy to change, so acting on Ben's check will be quick."
+    }
+  ]
+}

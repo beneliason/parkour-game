@@ -25,8 +25,9 @@ for (const type of ['moving', 'crumble', 'bouncy']) {
       const bad = [];
       for (const side of ['ArrowLeft', 'ArrowRight']) {
         for (let i = 0; i < 60; i++) { // all through a moving platform's sweep
-          gameTime = i * 0.1;
           loadLevel(0);
+          gameTime = i * 0.1; // loading a level sets it to 0
+          for (const q of platforms) if (q.type === 'moving') placeMovingPlatform(q);
           const p = platforms.find(q => q.type === type);
           const top = p.y;
           platforms = platforms.filter(q => q === p || q.type === 'normal'); // no lucky catch by the next one

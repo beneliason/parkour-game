@@ -450,7 +450,9 @@ const gameState = {
   phase:      'playing', // 'playing' | 'dying' | 'levelComplete' | 'allDone'
   phaseTimer: 0,
   cpFlash:    0,         // countdown frames for "Checkpoint!" flash text
-  failCount:  0,         // game-overs on current level; 3 → back to Level 1
+  runStarted: false,     // the clock starts on the first move or jump
+  runSteps:   0,         // steps played since then
+  runResult:  '',        // shown under the time once the level is finished
 };
 
 // ─── Saved progress ───────────────────────────────────────────────────────────
@@ -477,6 +479,37 @@ const progress = {
   },
 };
 
+// ─── Best times ───────────────────────────────────────────────────────────────
+// Saved as a list, one per level, in tenths of a second: the same precision as on screen.
+const BEST_TIMES_KEY = 'parkour.bestTimes';
+
+const toTenths   = steps => Math.round(steps / 6);
+const formatTime = tenths => (tenths / 10).toFixed(1);
+
+const bestTimes = {
+  tenths: [], // by index into LEVELS; still works for this visit if storage is blocked
+
+  load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(BEST_TIMES_KEY)) ?? [];
+      for (let i = 0; i < LEVELS.length; i++) {
+        const time = saved[i];
+        if (Number.isInteger(time) && time > 0 && !(this.tenths[i] <= time)) this.tenths[i] = time;
+      }
+    } catch { /* storage blocked, or not a list */ }
+  },
+
+  // Keeps the time if it is the fastest, and returns the text to show with it
+  record(index, time) {
+    this.load(); // another tab may have a faster time
+    const best = this.tenths[index];
+    if (best <= time) return `Best ${formatTime(best)}`;
+    this.tenths[index] = time;
+    try { localStorage.setItem(BEST_TIMES_KEY, JSON.stringify(this.tenths)); } catch { /* storage blocked */ }
+    return best === undefined ? 'First finish' : 'New best!';
+  },
+};
+
 function loadLevel(index) {
   const levelChanged   = index !== gameState.level;
   gameState.level      = index;
@@ -484,10 +517,11 @@ function loadLevel(index) {
   gameState.phase      = 'playing';
   gameState.phaseTimer = 0;
   gameState.cpFlash    = 0;
-  if (levelChanged) {
-    gameState.failCount = 0;
-    music.select(index); // retrying a level leaves the music alone
-  }
+  gameState.runStarted = false;
+  gameState.runSteps   = 0;
+  gameState.runResult  = '';
+  gameTime             = 0; // moving platforms start in the same places every time
+  if (levelChanged) music.select(index); // retrying a level leaves the music alone
 
   const lvl = LEVELS[index];
   FINISH_X = lvl.finishX;
@@ -595,6 +629,7 @@ const player = {
   runTimer: 0, // steps into the run cycle
 
   jump() {
+    gameState.runStarted = true;
     if (this.jumpsLeft <= 0) {
       this.jumpBuffer = JUMP_BUFFER;
       return;
@@ -615,6 +650,9 @@ const player = {
     if (left)  { this.vx = -MOVE_SPEED; this.facingRight = false; }
     if (right) { this.vx =  MOVE_SPEED; this.facingRight = true;  }
     if (!left && !right) { this.vx *= FRICTION; }
+
+    if (left || right) gameState.runStarted = true;
+    if (gameState.runStarted) gameState.runSteps++;
 
     // Advance the run cycle while moving on the ground; start it over after standing still
     if (Math.abs(this.vx) <= 1) this.runTimer = 0;
@@ -709,6 +747,7 @@ const player = {
       gameState.phase      = 'levelComplete';
       gameState.phaseTimer = 120; // 2 seconds at 60fps
       progress.unlock(gameState.level + 1); // now, in case the tab is closed on the next screen
+      gameState.runResult  = bestTimes.record(gameState.level, toTenths(gameState.runSteps));
       return;
     }
 
@@ -787,21 +826,13 @@ function startDeath() {
   gameState.phaseTimer = gameState.lives <= 1 ? 90 : 30;
 }
 
-// The level that loads when the last life is lost: 3 failures on a level → back to Level 1
-function gameOverLevel() {
-  return gameState.failCount + 1 >= 3 && gameState.level > 0 ? 0 : gameState.level;
-}
-
 function handleDeath() {
   gameState.lives--;
 
   if (gameState.lives <= 0) {
-    // Game over
-    const next = gameOverLevel();
+    // Game over → same level from the beginning
     gameState.lives = 3;
-    gameState.failCount++;
-    if (next !== gameState.level) gameState.failCount = 0;
-    loadLevel(next);
+    loadLevel(gameState.level);
   } else if (gameState.checkpoint >= 0) {
     // Respawn at last reached checkpoint
     respawnAtCheckpoint();
@@ -852,7 +883,11 @@ function openMenu(selected = closeMenuBtn) {
   menuOpen = true;
   player.jumpBuffer = 0;
   releaseKeys();
-  levelBtns.forEach((btn, i) => { btn.disabled = i > progress.furthest; });
+  levelBtns.forEach((btn, i) => {
+    const best = bestTimes.tenths[i];
+    btn.disabled = i > progress.furthest;
+    btn.querySelector('.best-time').textContent = best ? `Best ${formatTime(best)}` : '';
+  });
   levelMenu.hidden = false;
   selected.focus();
 }
@@ -866,9 +901,8 @@ function closeMenu() {
 
 function startLevel(index) {
   closeMenu();
-  gameState.lives     = 3;
-  gameState.failCount = 0;
-  player.invincible   = 0;
+  gameState.lives   = 3;
+  player.invincible = 0;
   loadLevel(index);
 }
 
@@ -1501,7 +1535,7 @@ function drawOutOfLivesScreen() {
 
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   ctx.font      = 'bold 34px monospace';
-  ctx.fillText(`Starting Level ${gameOverLevel() + 1}`, canvas.width / 2, canvas.height / 2 + 36);
+  ctx.fillText(`Starting Level ${gameState.level + 1}`, canvas.width / 2, canvas.height / 2 + 36);
   ctx.textAlign = 'left';
 }
 
@@ -1517,10 +1551,16 @@ function drawLevelCompleteScreen() {
   ctx.fillText('LEVEL COMPLETE!', canvas.width / 2, canvas.height / 2 - 20);
   ctx.shadowBlur  = 0;
 
+  ctx.fillStyle = NEON.white;
+  ctx.font      = 'bold 34px monospace'; // still readable on an upright phone
+  ctx.fillText(`Time ${formatTime(toTenths(gameState.runSteps))}`, canvas.width / 2, canvas.height / 2 + 36);
+  if (gameState.runResult === 'New best!') ctx.fillStyle = '#fbbf24';
+  ctx.fillText(gameState.runResult, canvas.width / 2, canvas.height / 2 + 78);
+
   if (gameState.level + 1 < LEVELS.length) {
     ctx.fillStyle = 'rgba(255,255,255,0.65)';
     ctx.font      = '20px monospace';
-    ctx.fillText(`Loading Level ${gameState.level + 2}…`, canvas.width / 2, canvas.height / 2 + 34);
+    ctx.fillText(`Loading Level ${gameState.level + 2}…`, canvas.width / 2, canvas.height / 2 + 122);
   }
   ctx.textAlign = 'left';
 }
@@ -1615,6 +1655,7 @@ function gameLoop(now) {
 
 // ─── Bootstrap ────────────────────────────────────────────────────────────────
 progress.load();
+bestTimes.load();
 // ─── Music ───────────────────────────────────────────────────────────────────
 const music = (function () {
   // One song per level, in level order, getting faster. Each file holds half a second of extra

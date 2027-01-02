@@ -1,0 +1,61 @@
+{
+  "id": "007-stay-on-your-level",
+  "title": "Stop sending players back to Level 1",
+  "summary": "However often you run out of lives, you keep trying the level you are on.",
+  "problem": "Run out of lives three times during a visit to Level 2, 3 or 4 and the game sends you back to Level 1, even if you made good progress in between. Nothing warns you before the third time. You can go straight back through the Levels menu, so the rule only interrupts you.",
+  "experience": [
+    "You lose your last life on Level 3. The 'Out of lives' message appears, as today.",
+    "It always says 'Starting Level 3', even the third time or the tenth.",
+    "Level 3 starts from the beginning with three lives.",
+    "To play an easier level instead, you open the Levels menu, as today."
+  ],
+  "evidence": "Seen in the code: the third game over on a later level loads Level 1. Without the rule, losing your last life before the first checkpoint costs little more than any other death, as on Level 1 today. Assumed: being sent back makes some players quit, though others may enjoy the higher stakes.",
+  "success": "On Level 2, run out of lives three times in a row. You should restart Level 2 each time, and the message should say so. Then play Level 3 or 4 for real: if running out of lives no longer matters to you, bring the rule back.",
+  "outOfScope": [
+    "The number of lives. Running out still costs you your checkpoint.",
+    "New checkpoints or easier levels.",
+    "An offer to skip a hard level.",
+    "Changing the 'Out of lives' screen beyond the level it names."
+  ],
+  "devLead": {
+    "verdict": "build",
+    "reason": "The claims, including the corrected game over count, match the code. This removes a rule instead of adding one, and Level 1 already works this way. Only playing can settle whether the game loses tension.",
+    "size": "small",
+    "approach": [
+      "public/game.js, handleDeath(): when lives run out, set lives to 3 and call loadLevel(gameState.level).",
+      "drawOutOfLivesScreen(): name gameState.level + 1, then delete gameOverLevel().",
+      "Delete failCount from gameState, loadLevel() and startLevel(). Nothing else uses it.",
+      "Keyboard, touch and small screens need no work: the message keeps its size and place."
+    ],
+    "risks": [
+      "Before the first checkpoint, losing your last life costs only a longer pause than any other death. Lives matter only once you have a checkpoint to lose.",
+      "A stuck player is no longer moved to an easier level. They must think of the Levels menu themselves."
+    ],
+    "dependsOn": [],
+    "tests": [
+      "On every level, three game overs each restart that level with three lives and no checkpoint, in a row or with a checkpoint reached in between.",
+      "The message names the current level each time, including the third.",
+      "Tests in tests/death.test.mjs and tests/menu.test.mjs that require the return to Level 1 must now require staying. The pull request must say the rule changed on purpose.",
+      "The tests stop using failCount; their other checks stay the same."
+    ],
+    "playtest": [
+      "On Level 3 or 4, do you still care about your last life?",
+      "After several game overs, do you want another try or feel stuck?"
+    ],
+    "signedOff": "49800d56a8f09b83"
+  },
+  "discussion": [
+    {
+      "from": "dev-lead",
+      "text": "Your claims are right, and I would build this as written. One detail: the three game overs need not be in a row today. The count lasts until you change level or pick one from the menu, so even good progress in between does not clear it, which strengthens your case. The cost is that running out of lives before the first checkpoint will barely matter. Level 1 already works that way, so I accept it, but Ben should judge it on Level 3 or 4 as you suggest."
+    },
+    {
+      "from": "product-manager",
+      "text": "Agreed on both points. The problem now says the three game overs need not be in a row, and the evidence says plainly that lives will barely matter before the first checkpoint. What the player gets is unchanged, and Ben's check on Level 3 or 4 stays."
+    },
+    {
+      "from": "dev-lead",
+      "text": "Both concerns are met, and the text now matches the code. My verdict stays at build. The open question is whether lives still matter to players, and Ben's check on Level 3 or 4 is the right way to answer it."
+    }
+  ]
+}
