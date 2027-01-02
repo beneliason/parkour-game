@@ -11,6 +11,7 @@ const BOUNCE_FORCE = -18;
 const MOVE_SPEED   = 5.5;
 const FRICTION     = 0.82;
 const MAX_JUMPS    = 3;
+const JUMP_BUFFER  = 6; // steps an early jump press is remembered (a tenth of a second)
 
 // ─── Sprite ──────────────────────────────────────────────────────────────────
 const avatar = new Image();
@@ -164,28 +165,30 @@ const LEVELS = [
     startX: 60, startY: 380,
     finishX: 3550,
     checkpoints: [
+      { x: 740,  y: 270 },  // high ledge before the first moving platform
       { x: 1540, y: 340 },  // rest ledge after S2 moving platforms
       { x: 2420, y: 320 },  // safe landing after S3 crumbles
     ],
     platforms: [
       // S1: Warmup (normal)
-      { type: 'normal',  x: -100, y: 460, width: 360,  height: 20 },
-      { type: 'normal',  x: 330,  y: 400, width: 140,  height: 20 },
-      { type: 'normal',  x: 540,  y: 340, width: 120,  height: 20 },
-      { type: 'normal',  x: 730,  y: 270, width: 100,  height: 20 },
-      // S2: Moving platforms
-      { type: 'moving',  x: 920,  y: 270, width: 100, height: 20, axis: 'x', range: 130, speed: 1.4, phase: 0 },
+      { type: 'normal',  x: -100, y: 460, width: 210,  height: 20 },
+      { type: 'normal',  x: 200,  y: 450, width: 430,  height: 20 },
+      { type: 'normal',  x: 730,  y: 270, width: 100,  height: 20 },  // too high for one jump
+      // S2: Moving platforms, the first over safe ground (too far from S1 for one jump)
+      { type: 'normal',  x: 900,  y: 350, width: 350, height: 20 },
+      { type: 'moving',  x: 1030, y: 270, width: 90,  height: 20, axis: 'x', range: 30,  speed: 1.4, phase: 0 },
       { type: 'moving',  x: 1110, y: 210, width: 90,  height: 20, axis: 'y', range: 70,  speed: 2.0, phase: 1 },
       { type: 'moving',  x: 1290, y: 270, width: 100, height: 20, axis: 'x', range: 110, speed: 1.8, phase: 2 },
-      { type: 'normal',  x: 1470, y: 340, width: 260, height: 20 },
-      // S3: Crumbling platforms
+      { type: 'normal',  x: 1470, y: 340, width: 420, height: 20 },
+      // S3: Crumbling platforms, the first over the rest ledge
       { type: 'crumble', x: 1700, y: 290, width: 100, height: 20 },
       { type: 'crumble', x: 1870, y: 240, width: 90,  height: 20 },
       { type: 'crumble', x: 2030, y: 190, width: 80,  height: 20 },
       { type: 'crumble', x: 2180, y: 250, width: 90,  height: 20 },
       { type: 'normal',  x: 2340, y: 320, width: 260, height: 20 },
-      // S4: Spikes + bouncy
+      // S4: Bouncy over safe ground
       { type: 'normal',  x: 2570, y: 380, width: 100, height: 20 },
+      { type: 'normal',  x: 2620, y: 500, width: 340, height: 20 },
       { type: 'bouncy',  x: 2740, y: 400, width: 90,  height: 20 },
       { type: 'normal',  x: 2920, y: 170, width: 130, height: 20 },
       // S5: Mix finale
@@ -196,17 +199,10 @@ const LEVELS = [
       { type: 'normal',  x: 3550, y: 260, width: 300, height: 20, isFinish: true },
     ],
     spikes: [
-      { x: 330,  y: 383, width: 65,  height: 17 },
-      { x: 662,  y: 345, width: 64,  height: 22 },
-      { x: 832,  y: 330, width: 84,  height: 28 },
-      { x: 1803, y: 270, width: 63,  height: 20 },
+      { x: 395,  y: 433, width: 42,  height: 17 },
       { x: 1963, y: 218, width: 63,  height: 22 },
       { x: 2113, y: 168, width: 63,  height: 22 },
-      { x: 2673, y: 375, width: 63,  height: 25 },
-      { x: 2920, y: 153, width: 65,  height: 17 },
-      { x: 3213, y: 215, width: 63,  height: 20 },
       { x: 3363, y: 175, width: 53,  height: 20 },
-      { x: 3550, y: 243, width: 65,  height: 17 },
     ],
   },
 
@@ -290,12 +286,12 @@ const LEVELS = [
       { type: 'crumble', x: 1425, y: 240, width: 80,  height: 20 },
       { type: 'crumble', x: 1575, y: 270, width: 80,  height: 20 },
       { type: 'normal',  x: 1740, y: 290, width: 240, height: 20 },  // CP1 rest
-      // S3: Moving + crumble mix
-      { type: 'moving',  x: 1970, y: 265, width: 85,  height: 20, axis: 'x', range: 110, speed: 2.1, phase: 0 },
-      { type: 'crumble', x: 2155, y: 235, width: 80,  height: 20 },
-      { type: 'moving',  x: 2315, y: 205, width: 85,  height: 20, axis: 'y', range: 75,  speed: 2.6, phase: 0.5 },
-      { type: 'crumble', x: 2490, y: 190, width: 80,  height: 20 },
-      { type: 'moving',  x: 2650, y: 220, width: 85,  height: 20, axis: 'x', range: 115, speed: 2.3, phase: 1 },
+      // S3: Crumbling climb (each ledge too high for one jump), over the spike wall, then steps down
+      { type: 'crumble', x: 2000, y: 110, width: 90,  height: 20 },
+      { type: 'crumble', x: 2130, y: -70, width: 90,  height: 20 },
+      { type: 'crumble', x: 2050, y: -250, width: 100, height: 20 },
+      { type: 'normal',  x: 2390, y: -75, width: 200, height: 20 },
+      { type: 'normal',  x: 2650, y: 105, width: 140, height: 20 },
       { type: 'normal',  x: 2850, y: 285, width: 140, height: 20 },
       // S4: Dense crumble with bouncy
       { type: 'crumble', x: 3070, y: 265, width: 80,  height: 20 },
@@ -327,11 +323,9 @@ const LEVELS = [
       { x: 1208, y: 198, width: 63,  height: 22 },
       { x: 1358, y: 218, width: 63,  height: 22 },
       { x: 1508, y: 248, width: 63,  height: 22 },
-      { x: 2055, y: 213, width: 96,  height: 27 },
-      { x: 2240, y: 183, width: 71,  height: 27 },
-      { x: 2400, y: 168, width: 86,  height: 27 },
-      { x: 2575, y: 193, width: 71,  height: 27 },
-      { x: 2769, y: 253, width: 77,  height: 27 },
+      // Wall beside the climb: its top is out of reach of three jumps from the first ledge,
+      // and it is too far to run through while safe after a respawn
+      ...Array.from({ length: 28 }, (_, i) => ({ x: 2285, y: -335 + i * 37, width: 42, height: 37 })),
       { x: 3000, y: 243, width: 66,  height: 27 },
       { x: 3155, y: 213, width: 61,  height: 27 },
       { x: 3530, y: 148, width: 65,  height: 17 },
@@ -490,7 +484,10 @@ function loadLevel(index) {
   gameState.phase      = 'playing';
   gameState.phaseTimer = 0;
   gameState.cpFlash    = 0;
-  if (levelChanged) gameState.failCount = 0;
+  if (levelChanged) {
+    gameState.failCount = 0;
+    music.select(index); // retrying a level leaves the music alone
+  }
 
   const lvl = LEVELS[index];
   FINISH_X = lvl.finishX;
@@ -523,11 +520,13 @@ function loadLevel(index) {
   player.vx        = 0;
   player.vy        = 0;
   player.jumpsLeft = MAX_JUMPS;
+  player.jumpBuffer = 0;
   player.onGround  = false;
   player.finished  = false;
   player.runTimer  = 0;
   camera.x         = 0;
   camera.y         = lvl.startY - canvas.height * 0.55;
+  camera.lookY     = 0;
   particles.length = 0;
 }
 
@@ -565,15 +564,17 @@ function updatePlatforms() {
 }
 
 // ─── Camera ──────────────────────────────────────────────────────────────────
-const camera = { x: 0, y: 0 };
+const camera = { x: 0, y: 0, lookY: 0 }; // lookY: how far the view leads the player up or down
 
 function updateCamera() {
   const targetX = player.x - canvas.width * 0.35;
   camera.x += (targetX - camera.x) * 0.1;
   if (camera.x < -80) camera.x = -80;
 
-  // Vertical: keep player at ~55% down; lookahead on vy so the camera leads jumps
-  const targetY = (player.y + player.vy * 6) - canvas.height * 0.55;
+  // Vertical: keep player at ~55% down; the camera leads jumps and falls.
+  // The lead is eased because vy drops to 0 in one step on landing, which would jolt the view.
+  camera.lookY += (player.vy * 4 - camera.lookY) * 0.2;
+  const targetY = player.y + camera.lookY - canvas.height * 0.55;
   camera.y += (targetY - camera.y) * 0.12;
 }
 
@@ -586,6 +587,7 @@ const player = {
   vx: 0,
   vy: 0,
   jumpsLeft: MAX_JUMPS,
+  jumpBuffer: 0, // steps left for an early press to count on landing
   onGround: false,
   facingRight: true,
   finished: false,
@@ -593,7 +595,10 @@ const player = {
   runTimer: 0, // steps into the run cycle
 
   jump() {
-    if (this.jumpsLeft <= 0) return;
+    if (this.jumpsLeft <= 0) {
+      this.jumpBuffer = JUMP_BUFFER;
+      return;
+    }
     const isAirJump = !this.onGround;
     this.vy = JUMP_FORCE;
     this.jumpsLeft--;
@@ -614,6 +619,14 @@ const player = {
     // Advance the run cycle while moving on the ground; start it over after standing still
     if (Math.abs(this.vx) <= 1) this.runTimer = 0;
     else if (this.onGround) this.runTimer = (this.runTimer + 1) % (RUN_FRAMES * RUN_TICKS);
+
+    // Ride along with the moving platform underfoot, which has already moved this step
+    if (this.onGround) {
+      const ride = platforms.find(p => p.type === 'moving'
+        && Math.abs(this.y + this.height - (p.y - p.dy)) < 0.01
+        && this.x + this.width > p.x - p.dx && this.x < p.x - p.dx + p.width);
+      if (ride) { this.x += ride.dx; this.y += ride.dy; }
+    }
 
     // Gravity
     this.vy += GRAVITY;
@@ -644,11 +657,6 @@ const player = {
         } else {
           this.vy = 0;
           this.jumpsLeft = MAX_JUMPS;
-        }
-
-        if (p.type === 'moving') {
-          this.x += p.dx;
-          this.y += p.dy;
         }
 
         if (p.type === 'crumble' && p.crumbleState === 'solid') {
@@ -701,12 +709,24 @@ const player = {
       gameState.phase      = 'levelComplete';
       gameState.phaseTimer = 120; // 2 seconds at 60fps
       progress.unlock(gameState.level + 1); // now, in case the tab is closed on the next screen
+      return;
+    }
+
+    // A jump pressed just before landing happens now
+    if (this.jumpBuffer > 0) {
+      if (this.jumpsLeft > 0) {
+        this.jumpBuffer = 0;
+        this.jump();
+      } else {
+        this.jumpBuffer--;
+      }
     }
   },
 
   draw() {
-    const px = Math.round(this.x - camera.x);
-    const py = Math.round(this.y - camera.y);
+    // Not rounded: platforms are not either, and a mismatch makes the feet jitter on them
+    const px = this.x - camera.x;
+    const py = this.y - camera.y;
     const w  = this.width;
     const h  = this.height;
 
@@ -798,11 +818,13 @@ function respawnAtCheckpoint() {
   player.vx        = 0;
   player.vy        = 0;
   player.jumpsLeft  = MAX_JUMPS;
+  player.jumpBuffer = 0;
   player.onGround   = false;
   player.finished   = false;
   player.invincible = 90;  // ~1.5s grace period after respawn
   camera.x          = player.x - canvas.width * 0.35;
   camera.y          = player.y - canvas.height * 0.55;
+  camera.lookY      = 0;
   particles.length = 0;
 
   // Bring back every crumbled platform, so each retry is the same
@@ -828,6 +850,7 @@ function releaseKeys() {
 
 function openMenu(selected = closeMenuBtn) {
   menuOpen = true;
+  player.jumpBuffer = 0;
   releaseKeys();
   levelBtns.forEach((btn, i) => { btn.disabled = i > progress.furthest; });
   levelMenu.hidden = false;
@@ -883,47 +906,192 @@ document.addEventListener('keydown', e => {
 
 // ─── Background ──────────────────────────────────────────────────────────────
 const starLayers = [
-  { stars: Array.from({ length: 60 }, () => ({ x: Math.random() * 4000, y: Math.random() * 540 })), speed: 0.1,  size: 1   },
-  { stars: Array.from({ length: 30 }, () => ({ x: Math.random() * 4000, y: Math.random() * 400 })), speed: 0.25, size: 1.5 },
+  { stars: Array.from({ length: 60 }, () => ({ x: Math.random() * 4000, y: Math.random() * 540 })), speed: 0.02, size: 1   },
+  { stars: Array.from({ length: 30 }, () => ({ x: Math.random() * 4000, y: Math.random() * 400 })), speed: 0.04, size: 1.5 },
 ];
 
-function drawBackground() {
-  const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  grad.addColorStop(0,   '#06060f');
-  grad.addColorStop(0.6, '#0d0d1f');
-  grad.addColorStop(1,   '#111128');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+// The city is painted once into wide strips that repeat sideways. Further rows are paler and
+// slide more slowly. Everything here stays dim, so it never competes with the platforms.
+const CITY_W = 1600;
+const CITY_ROWS = [
+  { top: 330, vary: 80, color: '#3C2980', window: '#8C6FD0', widths: [34, 70],  speed: 0.06, seed: 7,  from: 220, to: 450 },
+  { top: 400, vary: 85, color: '#271B5B', window: '#9A78E0', widths: [46, 92],  speed: 0.14, seed: 23, from: 285, to: 530 },
+  { top: 478, vary: 60, color: '#181243', window: '#B58BFF', widths: [70, 130], speed: 0.26, seed: 41, from: 388, to: 800 },
+];
+// Each row is only painted `from`-`to`: the rest is always hidden by nearer rows, and skipping it keeps cheap phones fast
 
-  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+function paintCityRow(row) {
+  let seed = row.seed;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647; // same city every time
+  random();
+  const strip = document.createElement('canvas');
+  strip.width  = CITY_W + 1; // the last column repeats the first, which hides the join
+  strip.height = row.to - row.from;
+  const c = strip.getContext('2d');
+  c.translate(0, -row.from);
+
+  for (let x = 0; x < CITY_W;) {
+    let w = Math.round(row.widths[0] + random() * (row.widths[1] - row.widths[0]));
+    if (CITY_W - x - w < row.widths[0]) w = CITY_W - x; // end exactly on the edge, so the strip repeats
+    const top = Math.round(row.top - random() * row.vary);
+    c.fillStyle = row.color;
+    c.fillRect(x, top, w, row.to - top);
+
+    const roof = random();
+    if (roof < 0.25) {        // aerial
+      c.fillRect(x + w / 2 - 1, top - 24, 2, 24);
+    } else if (roof < 0.5) {  // stair hut
+      c.fillRect(x + w * 0.2, top - 9, w * 0.45, 9);
+    } else if (roof < 0.62) { // water tank
+      c.fillRect(x + w * 0.3, top - 17, 18, 11);
+      c.fillRect(x + w * 0.3 + 2, top - 6, 2, 6);
+      c.fillRect(x + w * 0.3 + 14, top - 6, 2, 6);
+    }
+
+    c.fillStyle = row.window;
+    for (let wy = top + 12; wy < row.to; wy += 15) {
+      for (let wx = x + 8; wx < x + w - 9; wx += 12) {
+        if (random() > 0.2) continue;
+        c.globalAlpha = 0.13 + random() * 0.15;
+        c.fillRect(wx, wy, 4, 6);
+      }
+    }
+    c.globalAlpha = 1;
+    x += w;
+  }
+
+  // Haze settling between the rows
+  const haze = c.createLinearGradient(0, row.top - 60, 0, canvas.height);
+  haze.addColorStop(0, 'rgba(120,60,170,0)');
+  haze.addColorStop(1, 'rgba(120,60,170,0.2)');
+  c.globalCompositeOperation = 'source-atop';
+  c.fillStyle = haze;
+  c.fillRect(0, row.from, CITY_W, strip.height);
+  c.globalCompositeOperation = 'source-over';
+  c.drawImage(strip, 0, 0, 1, strip.height, CITY_W, row.from, 1, strip.height);
+  return strip;
+}
+
+function paintSky() {
+  const sky = document.createElement('canvas');
+  sky.width  = canvas.width;
+  sky.height = canvas.height;
+  const c = sky.getContext('2d');
+  const grad = c.createLinearGradient(0, 0, 0, sky.height);
+  grad.addColorStop(0,    '#0C0A2A');
+  grad.addColorStop(0.45, '#1D1650');
+  grad.addColorStop(0.78, '#40236F');
+  grad.addColorStop(1,    '#5A2B78');
+  c.fillStyle = grad;
+  c.fillRect(0, 0, sky.width, sky.height);
+  return sky;
+}
+
+const MOON_R = 54, MOON_GLOW = 210;
+function paintMoon() {
+  const moon = document.createElement('canvas');
+  moon.width = moon.height = MOON_GLOW * 2;
+  const c = moon.getContext('2d');
+  c.translate(MOON_GLOW, MOON_GLOW);
+  const disc = (x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); };
+
+  const halo = c.createRadialGradient(0, 0, 40, 0, 0, MOON_GLOW);
+  halo.addColorStop(0, 'rgba(150,130,255,0.18)');
+  halo.addColorStop(1, 'rgba(150,130,255,0)');
+  c.fillStyle = halo;
+  disc(0, 0, MOON_GLOW);
+  const face = c.createLinearGradient(0, -MOON_R, 0, MOON_R);
+  face.addColorStop(0, '#6C62B2');
+  face.addColorStop(1, '#4A3C8E');
+  c.fillStyle = face;
+  disc(0, 0, MOON_R);
+  c.fillStyle = 'rgba(60,45,125,0.35)';
+  disc(-20, -15, 11); disc(20, 15, 15); disc(12, -28, 6); disc(-22, 22, 7);
+  return moon;
+}
+
+const sky       = paintSky();
+const moon      = paintMoon();
+const cityRows  = CITY_ROWS.map(row => ({ ...row, strip: paintCityRow(row) }));
+
+function drawBackground() {
+  ctx.drawImage(sky, 0, 0);
+
+  ctx.fillStyle = 'rgba(207,214,255,0.6)';
   for (const layer of starLayers) {
     for (const s of layer.stars) {
       const sx = ((s.x - camera.x * layer.speed) % canvas.width + canvas.width) % canvas.width;
       ctx.fillRect(sx, s.y, layer.size, layer.size);
     }
   }
+  ctx.drawImage(moon, 640 - camera.x * 0.01 - MOON_GLOW, 150 - MOON_GLOW);
+
+  for (const { speed, strip, from } of cityRows) {
+    const y = from - camera.y * speed * 0.7; // follow the camera up and down a little
+    for (let x = -(((camera.x * speed) % CITY_W + CITY_W) % CITY_W); x < canvas.width; x += CITY_W) {
+      ctx.drawImage(strip, x, y);
+    }
+  }
 }
 
 // ─── Draw helpers ─────────────────────────────────────────────────────────────
+// Neon Rooftops: only things that matter to the player glow, and each has its own shape.
+const NEON = {
+  roof: '#C9D2FF', moving: '#2EE6A0', crumble: '#FFB02E', bouncy: '#22C7FF',
+  spike: '#FF4D73', ink: '#0C0A26', white: '#FFFFFF',
+};
+
+function fillShape(color, ...points) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (const [x, y] of points) ctx.lineTo(x, y);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function fillRounded(color, x, y, w, h, radius) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.fill();
+}
+
+function withGlow(color, blur, draw) {
+  ctx.shadowColor = color;
+  ctx.shadowBlur  = blur;
+  draw();
+  ctx.shadowBlur  = 0;
+}
+
+// The art fills the whole deadly rectangle: points on top, a solid striped base below.
 function drawSpikeRow(sx, sy, width, height) {
-  const tipH  = height;
-  const count = Math.floor(width / 14);
+  const baseH = Math.min(7, height / 3);
+  const baseY = sy + height - baseH;
+  const count = Math.max(1, Math.floor(width / 14));
   const tipW  = width / count;
+  const tipH  = height - baseH;
 
-  ctx.fillStyle   = '#ef4444';
-  ctx.shadowColor = '#ef4444';
-  ctx.shadowBlur  = 6;
-
-  for (let i = 0; i < count; i++) {
-    const bx = sx + i * tipW;
+  withGlow(NEON.spike, 8, () => {
+    ctx.fillStyle = NEON.spike;
     ctx.beginPath();
-    ctx.moveTo(bx, sy + tipH);
-    ctx.lineTo(bx + tipW / 2, sy);
-    ctx.lineTo(bx + tipW, sy + tipH);
-    ctx.closePath();
+    for (let i = 0; i < count; i++) {
+      ctx.moveTo(sx + i * tipW, baseY);
+      ctx.lineTo(sx + (i + 0.5) * tipW, sy);
+      ctx.lineTo(sx + (i + 1) * tipW, baseY);
+    }
     ctx.fill();
+  });
+  for (let i = 0; i < count; i++) {
+    const mid = sx + (i + 0.5) * tipW;
+    fillShape('#A3123F', [mid, sy], [mid + tipW / 2, baseY], [mid, baseY]);
+    fillShape(NEON.white, [mid, sy], [mid + tipW * 0.21, sy + tipH * 0.42], [mid - tipW * 0.21, sy + tipH * 0.42]);
   }
-  ctx.shadowBlur = 0;
+
+  ctx.fillStyle = NEON.spike;
+  ctx.fillRect(sx, baseY, width, baseH);
+  for (let x = sx + 2; x + 10 <= sx + width; x += 12) {
+    fillShape(NEON.ink, [x, sy + height - 1], [x + 5, sy + height - 1], [x + 10, baseY + 1], [x + 5, baseY + 1]);
+  }
 }
 
 function drawCheckpoints() {
@@ -954,60 +1122,255 @@ function drawCheckpoints() {
   }
 }
 
+const onScreen = (x, width) => x + width >= 0 && x <= canvas.width;
+
+// Scenery that belongs to platforms. Drawn first, so it never covers anything you can touch.
+function drawPlatformScenery() {
+  platforms.filter(p => p.type === 'normal')
+    .map((p, number) => ({ p, number })) // the number picks the design, so neighbours always differ
+    .filter(({ p }) => onScreen(p.x - camera.x, p.width))
+    .sort((a, b) => a.p.y - b.p.y)       // lower roofs stand in front of taller buildings
+    .forEach(({ p, number }) => {
+      drawBuilding(p.x - camera.x, p.y - camera.y, p.width, number + gameState.level, standsBehindRoof(p));
+    });
+  for (const p of platforms) if (p.type === 'moving') drawTrack(p);
+}
+
+// Would this tower look like a wall to someone running along a lower roof next to it?
+const standsBehindRoof = tower => platforms.some(p => p.type === 'normal' && p.y - tower.y > 60
+  && p.x < tower.x + tower.width + 30 && p.x + p.width > tower.x - 30);
+
+// Building designs: wall colours (top, bottom), floor height, and how to draw one floor.
+// `floor` gets the left edge, top and width of the floor, and lit(n): is window n's light on?
+const WARM = '#FFD9A0', UNLIT = '#151246';
+const windowRow = (x, width, step, size, draw) => {
+  const count = Math.max(1, Math.floor((width - 16 + step - size) / step));
+  const start = x + (width - (count * step - step + size)) / 2;
+  for (let n = 0; n < count; n++) draw(start + n * step, n);
+};
+const BUILDINGS = [
+  { // Flats: small square windows
+    wall: ['#3A4596', '#252463'], floorH: 23,
+    floor: (x, y, w, lit, pane) => windowRow(x, w, 26, 11, (wx, n) => pane(wx, y + 4, 11, 12, lit(n))),
+  },
+  { // Offices: long bands of glass
+    wall: ['#24406F', '#1A2150'], floorH: 28,
+    floor: (x, y, w, lit, pane) => {
+      windowRow(x, w, 30, 28, (wx, n) => pane(wx, y + 5, 28, 11, lit(n)));
+      ctx.fillStyle = 'rgba(150,190,255,0.12)';
+      ctx.fillRect(x, y + 21, w, 2);
+    },
+  },
+  { // Old brick block: tall arched windows on sills, a ledge at every floor
+    wall: ['#6E3560', '#40204F'], floorH: 38,
+    floor: (x, y, w, lit, pane) => {
+      ctx.fillStyle = 'rgba(12,10,38,0.3)';
+      ctx.fillRect(x, y, w, 3);
+      windowRow(x, w, 28, 12, (wx, n) => {
+        pane(wx, y + 9, 12, 20, lit(n), [6, 6, 0, 0]);
+        ctx.fillStyle = 'rgba(200,170,255,0.18)';
+        ctx.fillRect(wx - 2, y + 30, 16, 2);
+      });
+    },
+  },
+  { // Balconies: wide windows behind railings
+    wall: ['#23506B', '#1A2A55'], floorH: 34,
+    floor: (x, y, w, lit, pane) => windowRow(x, w, 44, 30, (wx, n) => {
+      pane(wx + 3, y + 5, 11, 17, lit(n));
+      pane(wx + 16, y + 5, 11, 17, lit(n));
+      ctx.fillStyle = 'rgba(170,215,255,0.22)';
+      ctx.fillRect(wx, y + 16, 30, 1.5);
+      for (let bar = 0; bar <= 30; bar += 5) ctx.fillRect(wx + bar, y + 16, 1, 9);
+      ctx.fillRect(wx, y + 24, 31, 2.5);
+    }),
+  },
+  { // Glass tower: narrow windows between tall ribs
+    wall: ['#33308A', '#1D1A58'], floorH: 30,
+    floor: (x, y, w, lit, pane) => windowRow(x, w, 15, 8, (wx, n) => {
+      pane(wx, y + 2, 8, 25, lit(n));
+      ctx.fillStyle = 'rgba(170,175,255,0.13)';
+      ctx.fillRect(wx + 10.5, y, 2, 30);
+    }),
+  },
+];
+
+// Only platforms that stay put have a building under them. It runs down past the bottom of the screen.
+function drawBuilding(x, y, width, number, distant) {
+  const top = y + 14;
+  if (top >= canvas.height) return;
+  const { wall, floorH, floor } = BUILDINGS[number % BUILDINGS.length];
+  const left = x + 7, wallW = width - 14;
+  const paint = ctx.createLinearGradient(0, top, 0, top + 320);
+  paint.addColorStop(0, wall[0]);
+  paint.addColorStop(1, wall[1]);
+  ctx.fillStyle = paint;
+  ctx.fillRect(left, top, wallW, canvas.height - top);
+
+  for (let row = Math.max(0, Math.floor(-(y + 24) / floorH)); y + 24 + row * floorH < canvas.height; row++) {
+    const lit  = n => (n * 5 + row * 3 + number * 2 + (n * row) % 3) % 7 < 2;
+    const pane = (wx, wy, w, h, on, radius) => {
+      ctx.globalAlpha = on ? Math.max(0.22, 0.5 - row * floorH * 0.002) : 0.4; // lights dim towards the street
+      if (radius) fillRounded(on ? WARM : UNLIT, wx, wy, w, h, radius);
+      else { ctx.fillStyle = on ? WARM : UNLIT; ctx.fillRect(wx, wy, w, h); }
+      ctx.globalAlpha = 1;
+    };
+    floor(left, y + 24 + row * floorH, wallW - 6, lit, pane);
+  }
+
+  ctx.fillStyle = 'rgba(12,10,38,0.35)'; // shaded side, so neighbouring buildings stay separate
+  ctx.fillRect(left + wallW - 6, top, 6, canvas.height - top);
+
+  if (distant) { // tint it towards the city, so it reads as background and not as a wall
+    ctx.fillStyle = 'rgba(36,24,84,0.6)';
+    ctx.fillRect(left, top, wallW, canvas.height - top);
+  }
+}
+
+// Dotted line showing everywhere a moving platform can reach
+function drawTrack(p) {
+  const vertical = p.axis === 'y';
+  const x0 = p.ox - camera.x + (vertical ? p.width / 2  : -p.range);
+  const x1 = p.ox - camera.x + (vertical ? p.width / 2  : p.width + p.range);
+  const y0 = p.oy - camera.y + (vertical ? -p.range : p.height / 2);
+  const y1 = p.oy - camera.y + (vertical ? p.height + p.range : p.height / 2);
+  if (!onScreen(x0 - 6, x1 - x0 + 12)) return;
+
+  ctx.strokeStyle = NEON.moving;
+  ctx.lineWidth   = 2;
+  ctx.globalAlpha = 0.45;
+  ctx.setLineDash([3, 7]);
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 0.7;
+  ctx.fillStyle = NEON.ink;
+  for (const [x, y] of [[x0, y0], [x1, y1]]) {
+    ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawRoof(x, y, width, isFinish) {
+  ctx.fillStyle = '#5059B8';
+  ctx.fillRect(x, y, width, 15);
+  ctx.fillStyle = '#3B4299';
+  ctx.fillRect(x, y + 12, width, 5);
+  withGlow('#8E9CFF', 8, () => {
+    ctx.fillStyle = NEON.roof;
+    ctx.fillRect(x, y, width, 4);
+  });
+  if (!isFinish) return;
+
+  const size = 6;
+  for (let i = 0; i * size < width; i++) {
+    for (let row = 0; row < 2; row++) {
+      ctx.fillStyle = (i + row) % 2 ? NEON.ink : NEON.white;
+      ctx.fillRect(x + i * size, y + 4 + row * size, Math.min(size, width - i * size), size);
+    }
+  }
+  ctx.fillStyle = NEON.white;
+  ctx.font      = 'bold 14px monospace';
+  ctx.fillText('FINISH', x + width / 2 - 25, y - 10);
+}
+
+// Rounded hover pod with arrows along its track
+function drawPod(x, y, width, vertical) {
+  for (const jet of [x + 20, x + width - 20]) {
+    ctx.globalAlpha = 0.35;
+    fillShape(NEON.moving, [jet - 6, y + 20], [jet + 6, y + 20], [jet + 1, y + 32], [jet - 1, y + 32]);
+    ctx.globalAlpha = 1;
+  }
+  withGlow(NEON.moving, 8, () => fillRounded('#0E5A4C', x, y, width, 20, [4, 4, 10, 10]));
+  fillRounded(NEON.moving, x, y, width, 4, [4, 4, 0, 0]);
+  ctx.strokeStyle = NEON.moving;
+  ctx.lineWidth   = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(x + 0.75, y + 0.75, width - 1.5, 18.5, [4, 4, 10, 10]);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#D6FFEE';
+  ctx.lineWidth   = 2;
+  for (const dir of [-1, 1]) {
+    const cx = x + width / 2 + dir * 13;
+    const cy = y + 12;
+    ctx.beginPath();
+    if (vertical) { ctx.moveTo(cx - 5, cy - dir * 2); ctx.lineTo(cx, cy + dir * 3); ctx.lineTo(cx + 5, cy - dir * 2); }
+    else          { ctx.moveTo(cx - dir * 2, cy - 4); ctx.lineTo(cx + dir * 3, cy); ctx.lineTo(cx - dir * 2, cy + 4); }
+    ctx.stroke();
+  }
+}
+
+// Slab already split by cracks, ragged underneath, dropping crumbs (faster once you land on it)
+function drawCrumbling(x, y, width, state) {
+  const top   = [0, 0.27, 0.52, 0.77, 1];
+  const low   = [0.03, 0.22, 0.57, 0.72, 0.97];
+  const depth = [14, 20, 16, 20, 13];
+  withGlow(NEON.crumble, 8, () => {
+    ctx.fillStyle = '#2B1410';
+    ctx.fillRect(x, y, width, 11);
+  });
+  for (let i = 0; i < 4; i++) {
+    const left  = x + top[i] * width + (i ? 1.2 : 0);
+    const right = x + top[i + 1] * width - (i < 3 ? 1.2 : 0);
+    const lowL  = x + low[i] * width + (i ? 1.2 : 0);
+    const lowR  = x + low[i + 1] * width - (i < 3 ? 1.2 : 0);
+    fillShape(i % 2 ? '#8A4A20' : '#A35A26',
+      [left, y], [right, y], [lowR, y + depth[i + 1]], [(lowL + lowR) / 2 + 3, y + depth[i] - 3], [lowL, y + depth[i]]);
+    ctx.fillStyle = NEON.crumble;
+    ctx.fillRect(left, y, right - left, 4);
+  }
+  if (state === 'falling') return;
+
+  const speed = state === 'shaking' ? 2.5 : 0.35;
+  ctx.fillStyle = NEON.crumble;
+  for (const [at, offset, size] of [[0.2, 0, 3.5], [0.48, 0.4, 3], [0.74, 0.7, 4]]) {
+    const fall = (gameTime * speed + offset) % 1;
+    ctx.globalAlpha = 0.9 * (1 - fall);
+    ctx.fillRect(x + at * width, y + 20 + fall * 24, size, size);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Pad on two springs with arrows rising from it
+function drawBouncy(x, y, width) {
+  fillRounded('#123C66', x + 6, y + 27, width - 12, 6, 3);
+  ctx.strokeStyle = '#9BE8FF';
+  ctx.lineWidth   = 2;
+  for (const mid of [x + 18, x + width - 18]) {
+    ctx.beginPath();
+    ctx.moveTo(mid - 7, y + 9);
+    for (let i = 1; i <= 5; i++) ctx.lineTo(mid + (i % 2 ? 7 : -7), y + 9 + i * 3.7);
+    ctx.stroke();
+  }
+  withGlow(NEON.bouncy, 10, () => fillRounded(NEON.bouncy, x, y, width, 10, 5));
+  fillRounded('#D9F7FF', x + 5, y + 1.5, width - 10, 2.5, 1);
+
+  ctx.strokeStyle = NEON.bouncy;
+  ctx.lineWidth   = 3;
+  for (let i = 0; i < 2; i++) {
+    const rise = (gameTime * 0.8 + i * 0.5) % 1;
+    const ay   = y - 8 - rise * 24;
+    ctx.globalAlpha = 0.8 * (1 - rise);
+    ctx.beginPath(); ctx.moveTo(x + width / 2 - 8, ay); ctx.lineTo(x + width / 2, ay - 6); ctx.lineTo(x + width / 2 + 8, ay); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// The top edge of every shape is exactly where the player lands
 function drawPlatforms() {
   for (const p of platforms) {
-    let shakeX = 0;
-    let shakeY = 0;
+    let sx = p.x - camera.x;
+    let sy = p.y - camera.y;
     if (p.type === 'crumble' && p.crumbleState === 'shaking') {
-      shakeX = (Math.random() - 0.5) * 4;
-      shakeY = (Math.random() - 0.5) * 2;
+      sx += (Math.random() - 0.5) * 4;
+      sy += (Math.random() - 0.5) * 2;
     }
-    if (p.type === 'crumble' && p.crumbleState === 'falling' && p.y - camera.y > canvas.height + 40) continue;
+    if (p.type === 'crumble' && p.crumbleState === 'falling' && sy > canvas.height + 40) continue;
+    if (!onScreen(sx, p.width)) continue;
 
-    const sx = p.x - camera.x + shakeX;
-    const sy = p.y - camera.y + shakeY;
-
-    if (sx + p.width < 0 || sx > canvas.width) continue;
-
-    const colors = {
-      normal:  { base: '#1e1b4b', top: '#4f46e5' },
-      moving:  { base: '#1a2e1a', top: '#22c55e' },
-      crumble: { base: '#3b1f1f', top: '#f97316' },
-      bouncy:  { base: '#1a2535', top: '#06b6d4' },
-    };
-    const c = p.isFinish ? { base: '#064e3b', top: '#10b981' } : (colors[p.type] || colors.normal);
-
-    ctx.fillStyle = 'rgba(0,0,0,0.4)';
-    ctx.fillRect(sx + 4, sy + 4, p.width, p.height);
-
-    ctx.fillStyle = c.base;
-    ctx.fillRect(sx, sy, p.width, p.height);
-
-    ctx.shadowColor = c.top;
-    ctx.shadowBlur  = 8;
-    ctx.fillStyle   = c.top;
-    ctx.fillRect(sx, sy, p.width, 3);
-    ctx.shadowBlur  = 0;
-
-    if (p.type === 'bouncy') {
-      ctx.strokeStyle = '#06b6d4';
-      ctx.lineWidth   = 2;
-      const midX = sx + p.width / 2;
-      ctx.beginPath(); ctx.moveTo(midX - 10, sy + 8); ctx.lineTo(midX - 5, sy + 14); ctx.lineTo(midX, sy + 8); ctx.lineTo(midX + 5, sy + 14); ctx.lineTo(midX + 10, sy + 8); ctx.stroke();
-    }
-
-    if (p.type === 'crumble' && p.crumbleState === 'shaking') {
-      ctx.strokeStyle = '#f97316';
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(sx + 20, sy); ctx.lineTo(sx + 25, sy + 20); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(sx + p.width - 20, sy); ctx.lineTo(sx + p.width - 28, sy + 20); ctx.stroke();
-    }
-
-    if (p.isFinish) {
-      ctx.fillStyle = '#10b981';
-      ctx.font = 'bold 14px monospace';
-      ctx.fillText('FINISH', sx + p.width / 2 - 28, sy - 10);
-    }
+    if (p.type === 'moving')       drawPod(sx, sy, p.width, p.axis === 'y');
+    else if (p.type === 'crumble') drawCrumbling(sx, sy, p.width, p.crumbleState);
+    else if (p.type === 'bouncy')  drawBouncy(sx, sy, p.width);
+    else                           drawRoof(sx, sy, p.width, p.isFinish);
   }
 }
 
@@ -1022,8 +1385,10 @@ function drawSpikes() {
 
 // ─── HUD ──────────────────────────────────────────────────────────────────────
 function drawHUD() {
-  // Bottom hint bar
-  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  // Bottom hint bar, on a dark strip so lit windows behind it do not hide the text
+  ctx.fillStyle = 'rgba(12,10,38,0.7)';
+  ctx.fillRect(0, canvas.height - 31, canvas.width, 31);
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
   ctx.font      = '13px monospace';
   ctx.textAlign = 'left';
   if (!isTouchDevice) {
@@ -1066,11 +1431,11 @@ function drawHUD() {
 
   // Platform type legend: top right, or bottom middle on touch screens, clear of the buttons
   const legend = [
-    { color: '#4f46e5', label: 'Normal' },
-    { color: '#22c55e', label: 'Moving' },
-    { color: '#f97316', label: 'Crumbles' },
-    { color: '#06b6d4', label: 'Bouncy' },
-    { color: '#ef4444', label: 'Spikes' },
+    { color: NEON.roof, label: 'Normal' },
+    { color: NEON.moving, label: 'Moving' },
+    { color: NEON.crumble, label: 'Crumbles' },
+    { color: NEON.bouncy, label: 'Bouncy' },
+    { color: NEON.spike, label: 'Spikes' },
   ];
   ctx.font = '12px monospace';
   const legendW = legend.reduce((sum, item) => sum + ctx.measureText(item.label).width + 22, 0);
@@ -1082,7 +1447,7 @@ function drawHUD() {
     lx -= textW + 22;
     ctx.fillStyle = item.color;
     ctx.fillRect(lx, ly, 12, 12);
-    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
     ctx.fillText(item.label, lx + 16, ly + 11);
   }
 }
@@ -1220,9 +1585,10 @@ function step() {
 
 function render() {
   drawBackground();
+  drawPlatformScenery();
   drawCheckpoints();
-  drawSpikes();
   drawPlatforms();
+  drawSpikes(); // after platforms, so nothing can hide a deadly spike
   drawParticles();
   player.draw();
   drawLivesLeft();
@@ -1249,181 +1615,109 @@ function gameLoop(now) {
 
 // ─── Bootstrap ────────────────────────────────────────────────────────────────
 progress.load();
-loadLevel(progress.furthest);
-if (progress.furthest > 0) openMenu(levelBtns[progress.furthest]);
-
 // ─── Music ───────────────────────────────────────────────────────────────────
 const music = (function () {
+  // One song per level, in level order, getting faster. Each file holds half a second of extra
+  // sound on both sides of the loop, so the join stays clean however a browser pads the file.
+  const LOOP_START = 0.5;
+  const SONGS = [
+    { name: 'Rise of the New Dawn',         file: 'rise-of-the-new-dawn', loop: 51.606 },
+    { name: 'Neon Reflections in the Rain', file: 'neon-reflections',     loop: 81.38 },
+    { name: 'Neon Rooftop Pursuit',         file: 'neon-rooftop-pursuit', loop: 88.9195 },
+    { name: 'Neon Rooftop',                 file: 'neon-rooftop',         loop: 54.39975 },
+  ];
+  const VOLUME = 0.5;
+  const FADE   = 0.4; // seconds to fade between songs
+
   let actx = null;
   let masterGain = null;
-  let nextTime = 0;
-  let step = 0;
   let songIdx = 0;
-  let pendingSwitch = false;
+  let muted = false;
+  let playing = null; // { idx, src, gain }
+  let loading = -1;
+  const files = []; // downloaded songs, still compressed
 
-  const hz = n => 440 * 2 ** ((n - 69) / 12);
-
-  const SONGS = [
-    {
-      // C minor pentatonic — driving parkour energy
-      name: 'Rooftop Run', bpm: 138,
-      mel: [
-        hz(67), null,   hz(70), hz(72),  hz(75), null,   hz(72), hz(70),
-        hz(67), hz(65), hz(63), null,    hz(65), null,   hz(67), null,
-        hz(72), null,   hz(70), hz(67),  hz(65), hz(63), hz(65), null,
-        hz(67), null,   hz(70), null,    hz(72), hz(70), hz(67), null,
-      ],
-      bass: [
-        hz(48), hz(48), hz(55), hz(58),
-        hz(53), hz(53), hz(51), hz(55),
-        hz(48), hz(55), hz(53), hz(51),
-        hz(53), hz(48), hz(55), hz(55),
-      ],
-    },
-    {
-      // D major pentatonic — bright and upbeat
-      name: 'Sky High', bpm: 120,
-      mel: [
-        hz(74), null,   hz(71), hz(69),  hz(66), null,   hz(69), hz(71),
-        hz(74), hz(76), hz(74), hz(71),  hz(69), null,   hz(66), null,
-        hz(76), null,   hz(74), hz(71),  hz(69), hz(66), hz(69), null,
-        hz(71), null,   hz(74), null,    hz(76), hz(74), hz(71), null,
-      ],
-      bass: [
-        hz(50), hz(50), hz(57), hz(54),
-        hz(59), hz(59), hz(52), hz(57),
-        hz(50), hz(57), hz(54), hz(59),
-        hz(52), hz(50), hz(57), hz(57),
-      ],
-    },
-    {
-      // F minor pentatonic — fast and intense
-      name: 'Speed Demon', bpm: 165,
-      mel: [
-        hz(77), hz(75), hz(72), hz(70),  hz(65), hz(68), hz(70), hz(72),
-        hz(75), null,   hz(72), hz(70),  hz(68), hz(65), hz(68), null,
-        hz(72), hz(70), hz(68), hz(65),  hz(68), hz(70), hz(72), hz(75),
-        hz(77), hz(75), hz(72), null,    hz(70), hz(68), hz(65), null,
-      ],
-      bass: [
-        hz(53), hz(53), hz(60), hz(58),
-        hz(56), hz(56), hz(63), hz(60),
-        hz(53), hz(60), hz(58), hz(56),
-        hz(63), hz(53), hz(60), hz(60),
-      ],
-    },
-    {
-      // E minor pentatonic — slow and atmospheric
-      name: 'Moonlit', bpm: 100,
-      mel: [
-        hz(71), null,   null,   hz(67),  hz(64), null,   hz(74), null,
-        hz(71), null,   hz(69), null,    hz(67), null,   null,   hz(64),
-        hz(74), null,   null,   hz(71),  hz(69), hz(67), null,   hz(64),
-        hz(67), null,   hz(71), null,    hz(74), null,   hz(71), null,
-      ],
-      bass: [
-        hz(52), hz(52), hz(59), hz(55),
-        hz(57), hz(57), hz(62), hz(59),
-        hz(52), hz(59), hz(57), hz(55),
-        hz(62), hz(52), hz(59), hz(59),
-      ],
-    },
-  ];
-
-  function tone(freq, start, dur, type, vol) {
-    const osc = actx.createOscillator();
-    const env = actx.createGain();
-    osc.connect(env); env.connect(masterGain);
-    osc.type = type;
-    osc.frequency.value = freq;
-    env.gain.setValueAtTime(vol, start);
-    env.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-    osc.start(start); osc.stop(start + dur + 0.01);
+  async function download(idx) {
+    const res = await fetch(`music/${SONGS[idx].file}.m4a`);
+    if (!res.ok) throw new Error(`music: ${res.status}`);
+    return res.arrayBuffer();
   }
 
-  function noise(start, dur, cutoff, vol) {
-    const len = Math.ceil(actx.sampleRate * dur);
-    const buf = actx.createBuffer(1, len, actx.sampleRate);
-    const d   = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const src = actx.createBufferSource();
-    const flt = actx.createBiquadFilter();
-    const env = actx.createGain();
-    flt.type = 'highpass'; flt.frequency.value = cutoff;
-    src.buffer = buf;
-    src.connect(flt); flt.connect(env); env.connect(masterGain);
-    env.gain.setValueAtTime(vol, start);
-    env.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-    src.start(start); src.stop(start + dur + 0.01);
+  // Brings the sound in line with the chosen song. The old song plays on until the new one is ready.
+  // Nothing is downloaded before the first key or tap, or while the music is off.
+  async function update() {
+    const idx = songIdx;
+    if (!actx || muted || loading === idx || playing?.idx === idx) return;
+    loading = idx;
+    try {
+      files[idx] ??= await download(idx);
+      const buffer = await actx.decodeAudioData(files[idx].slice(0)); // decoding empties its input
+      if (idx === songIdx && playing?.idx !== idx) start(idx, buffer);
+    } catch {
+      // No music is fine: the game goes on, and the next key or tap tries again
+    } finally {
+      if (loading === idx) loading = -1;
+    }
   }
 
-  function schedule() {
-    if (!actx) return;
-    if (pendingSwitch) {
-      nextTime = actx.currentTime + 0.05;
-      step = 0;
-      pendingSwitch = false;
+  function start(idx, buffer) {
+    const now = actx.currentTime;
+    if (playing) {
+      playing.gain.gain.setTargetAtTime(0, now, FADE / 4);
+      playing.src.stop(now + FADE * 2);
     }
-    const song = SONGS[songIdx];
-    const S = 60 / song.bpm / 2;
-    while (nextTime < actx.currentTime + 0.25) {
-      const t  = nextTime;
-      const i  = step % 32;
-      const bi = step % 8;
-
-      if (song.mel[i]) tone(song.mel[i], t, S * 0.75, 'square', 0.13);
-      if (i % 2 === 0) tone(song.bass[i >> 1], t, S * 1.5, 'sawtooth', 0.09);
-
-      if (bi === 0 || bi === 4) {
-        const osc = actx.createOscillator();
-        const env = actx.createGain();
-        osc.connect(env); env.connect(masterGain);
-        osc.frequency.setValueAtTime(120, t);
-        osc.frequency.exponentialRampToValueAtTime(40, t + 0.12);
-        env.gain.setValueAtTime(0.6, t);
-        env.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
-        osc.start(t); osc.stop(t + 0.2);
-      }
-      if (bi === 2 || bi === 6) noise(t, 0.12, 1500, 0.2);
-      if (i % 2 === 1) noise(t, 0.03, 8000, 0.05);
-
-      step++;
-      nextTime += S;
-    }
+    const src  = actx.createBufferSource();
+    const gain = actx.createGain();
+    src.buffer    = buffer;
+    src.loop      = true;
+    src.loopStart = LOOP_START;
+    src.loopEnd   = LOOP_START + SONGS[idx].loop;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(1, now + FADE);
+    src.connect(gain); gain.connect(masterGain);
+    src.start(now, LOOP_START);
+    playing = { idx, src, gain };
   }
 
   function init() {
-    if (actx) {
-      if (actx.state === 'suspended') actx.resume();
-      return;
+    if (!actx) {
+      actx = new (window.AudioContext || window['webkitAudioContext'])();
+      masterGain = actx.createGain();
+      masterGain.gain.value = muted ? 0 : VOLUME;
+      masterGain.connect(actx.destination);
     }
-    actx = new (window.AudioContext || window['webkitAudioContext'])();
-    const comp = actx.createDynamicsCompressor();
-    comp.connect(actx.destination);
-    masterGain = actx.createGain();
-    masterGain.gain.value = 0.55;
-    masterGain.connect(comp);
-    nextTime = actx.currentTime + 0.1;
-    setInterval(schedule, 50);
+    if (actx.state !== 'running') actx.resume().catch(() => {});
+    update();
   }
 
-  let muted = false;
   function toggle() {
-    init();
-    if (!actx) return;
     muted = !muted;
-    masterGain.gain.setTargetAtTime(muted ? 0 : 0.55, actx.currentTime, 0.05);
+    init();
+    masterGain.gain.setTargetAtTime(muted ? 0 : VOLUME, actx.currentTime, 0.05);
+  }
+
+  function select(idx) {
+    songIdx = idx % SONGS.length;
+    update();
   }
 
   function nextTrack() {
-    songIdx = (songIdx + 1) % SONGS.length;
-    pendingSwitch = true;
+    select(songIdx + 1);
     init();
   }
 
   // Browsers only allow sound once a key is pressed or a tap ends, so touchstart is too early
   for (const type of ['keydown', 'pointerup', 'touchend']) document.addEventListener(type, init);
-  return { toggle, nextTrack, init, isMuted: () => muted, state: () => actx?.state, trackName: () => SONGS[songIdx].name };
+  // Quiet when the phone is locked or another tab is open
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) actx?.suspend().catch(() => {});
+    else actx?.resume().catch(() => {});
+  });
+  return {
+    toggle, nextTrack, select, init, songs: SONGS, loopStart: LOOP_START,
+    isMuted: () => muted, state: () => actx?.state,
+    trackName: () => SONGS[songIdx].name, playingName: () => SONGS[playing?.idx]?.name,
+  };
 })();
 
 const muteBtn      = document.getElementById('muteBtn');
@@ -1437,12 +1731,16 @@ function syncMusicUI() {
 }
 
 // Drop focus after a click, or the next Space jump would press the button again
-muteBtn.addEventListener('click', () => { music.toggle(); syncMusicUI(); muteBtn.blur(); });
-nextTrackBtn.addEventListener('click', () => { music.nextTrack(); syncMusicUI(); nextTrackBtn.blur(); });
+muteBtn.addEventListener('click', () => { music.toggle(); muteBtn.blur(); });
+nextTrackBtn.addEventListener('click', () => { music.nextTrack(); nextTrackBtn.blur(); });
 
-const _origToggle    = music.toggle.bind(music);
-const _origNextTrack = music.nextTrack.bind(music);
-music.toggle    = () => { _origToggle();    syncMusicUI(); };
-music.nextTrack = () => { _origNextTrack(); syncMusicUI(); };
+for (const name of ['toggle', 'nextTrack', 'select']) {
+  const change = music[name];
+  music[name] = (...args) => { change(...args); syncMusicUI(); };
+}
+
+loadLevel(progress.furthest);
+if (progress.furthest > 0) openMenu(levelBtns[progress.furthest]);
+music.select(gameState.level);
 
 requestAnimationFrame(gameLoop);

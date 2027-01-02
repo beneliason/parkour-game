@@ -17,7 +17,7 @@ function setup() {
   window.frame = () => { drawn = []; runFrames(1 / 60); };
   window.texts = () => drawn.map(d => d.text);
   window.hearts = () => drawn.filter(d => d.text === '♥' && d.color === '#ef4444').length;
-  window.dieOnSpike = () => { player.x = 345; player.y = 360; player.vx = 0; player.vy = 0; frame(); };
+  window.dieOnSpike = () => { player.x = spikes[0].x + 15; player.y = spikes[0].y - 23; player.vx = 0; player.vy = 0; frame(); };
   window.fallRight = () => { player.x = 1000; player.y = 700; player.vy = 5; frame(); };
   window.fallLeft = () => { player.x = -200; player.y = 700; player.vy = 5; frame(); };
   window.snapshot = () => JSON.stringify({

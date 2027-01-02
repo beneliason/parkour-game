@@ -71,6 +71,8 @@ export async function createReleaser({
       endPreview();
       await set({ status: 'idle' });
     }
+    // The game has moved on since a check failed, so that result no longer says anything
+    if (state.status === 'failed' && state.failed === 'checking' && state.tried && state.tried !== await git('rev-parse', 'HEAD')) await set({ status: 'idle', error: '' });
     changed();
   }
 
@@ -106,8 +108,9 @@ export async function createReleaser({
       if (await git('diff', '--cached', '--name-only', '--', ...decided)) await git('commit', '-q', '-m', 'Record proposals and decisions', '--', ...decided);
       await refresh();
     }
+    await set({ tried: await git('rev-parse', 'HEAD') });
     await mainIsOurs();
-    const head = await git('rev-parse', 'HEAD');
+    const head = state.tried;
     const tree = await assemble(leaveOut);
     const inside = changes.filter(c => !leaveOut.includes(c.sha));
     const names = inside.filter(c => c.game).map(c => c.title).reverse();
@@ -118,7 +121,7 @@ export async function createReleaser({
     await set({ activity: [{ text: 'Running every test on this version' }] });
     await prepare({ cwd: folder });
     const tests = await check({ cwd: folder, signal: new AbortController().signal });
-    if (!tests.ok) throw new Error(`${leaveOut.length ? 'The game doesn’t work properly without the changes you left out, so this mix can’t be released.' : 'This version failed its tests.'}\n${tests.detail}`);
+    if (!tests.ok) throw Object.assign(new Error(`${tests.stuck ? '' : leaveOut.length ? 'The game doesn’t work properly without the changes you left out, so this mix can’t be released.\n' : 'This version failed its tests.\n'}${tests.detail}`), { stuck: tests.stuck, canFix: !leaveOut.length });
     await openPreview();
     await set({ status: 'checked', version, head, title, names, inside: inside.map(c => c.sha), proposals: inside.map(c => c.proposal).filter(Boolean), finishedAt: new Date().toISOString() });
   }
@@ -190,7 +193,7 @@ export async function createReleaser({
     running = (async () => {
       await set({ status, error: '', startedAt: new Date().toISOString(), finishedAt: null });
       try { await work(); } catch (e) {
-        await set({ status: 'failed', failed: status, error: (e.stderr || e.message).trim().slice(0, 1200), finishedAt: new Date().toISOString() });
+        await set({ status: 'failed', failed: status, error: (e.stderr || e.message).trim().slice(0, 1200), finishedAt: new Date().toISOString(), stuck: Boolean(e.stuck), canFix: Boolean(e.canFix) });
       }
     })().finally(() => { running = null; changed(); });
   }

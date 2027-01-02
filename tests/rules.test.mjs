@@ -128,3 +128,22 @@ test('clicking a locked level or pressing Tab keeps the selection in the menu', 
   for (let i = 0; i < 6; i++) { await page.keyboard.press('Tab'); assert.ok(await inside()); }
   assert.equal(await page.evaluate(() => menuOpen), true);
 });
+
+test('spikes are drawn on top of platforms, so nothing hides them', async () => {
+  const page = await game.open();
+  const shown = await page.evaluate(() => {
+    const row = { x: 300, y: 300, width: 56, height: 20 };
+    const pixels = covered => {
+      spikes = [row]; checkpoints = []; particles.length = 0;
+      platforms = covered ? ['normal', 'moving', 'crumble', 'bouncy'].map(type => (
+        { type, x: 280, y: 295, ox: 280, oy: 295, width: 100, height: 20, axis: 'x', range: 0, crumbleState: 'solid' })) : [];
+      camera.x = camera.y = 0;
+      player.x = -500;
+      render();
+      const { data } = ctx.getImageData(300, 314, 56, 5); // the solid base
+      return Array.from(data).join();
+    };
+    return pixels(false) === pixels(true);
+  });
+  assert.ok(shown, 'a platform covers part of a spike row');
+});

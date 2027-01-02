@@ -1,0 +1,66 @@
+{
+  "id": "004-early-jump",
+  "title": "Count a jump pressed just before landing",
+  "summary": "If you press jump a split second too early, the game jumps as soon as you land instead of ignoring you.",
+  "problem": "After your third jump, pressing jump does nothing until you land. If you press a moment before your feet touch, the press is lost and you have to press again. It can feel as if the controls ignored you.",
+  "experience": [
+    "You have used all three jumps and are about to land.",
+    "You press jump up to a tenth of a second too early, by key or touch.",
+    "You jump the moment you land, with the usual jump height and two jumps left.",
+    "If you press earlier than that, nothing happens, as today."
+  ],
+  "evidence": "Seen in the code: a jump press with no jumps left is thrown away, and jumps only refill on landing. Assumed: players press early often enough to notice, especially on phones. Nobody has been watched playing.",
+  "success": "On your phone and a keyboard, use all three jumps, then press jump just before landing. You should jump every time without pressing again. Then play a full level: if you jump when you did not mean to, or use two jumps by accident, the time allowed should be shortened.",
+  "outOfScope": [
+    "Changing jump height, speed or the number of jumps.",
+    "Jumping repeatedly by holding the button down.",
+    "Bouncy platforms. They still launch you without refilling your jumps.",
+    "Remembering a press through a death, a restart or the Levels menu.",
+    "Any new message, button or setting."
+  ],
+  "devLead": {
+    "verdict": "build",
+    "reason": "The code does throw away a jump pressed with none left, and only a normal landing refills them. This is a small, contained fix that serves the goal of fair movement. How often it happens to real players is unknown.",
+    "size": "small",
+    "approach": [
+      "public/game.js, player: add jumpBuffer, a count of steps. When jump() is called with no jumps left, set it to 6 (a tenth of a second) and return. Keys and touch both call jump(), so neither needs new code.",
+      "player.update(): at the very end, call jump() and clear the press if one is waiting and jumps have refilled. Otherwise count down by one. Skip this if the player has just finished, as the finish check does not return early.",
+      "Bouncy platforms need no special case: they do not refill jumps, so the press simply runs out.",
+      "Clear jumpBuffer in loadLevel(), respawnAtCheckpoint() and openMenu()."
+    ],
+    "risks": [
+      "Players used to pressing twice may now get two jumps: one on landing and one in the air.",
+      "A panicked press just before landing will now launch the player off a platform they meant to stay on.",
+      "Slightly easier movement could make level times faster, so build this before 003."
+    ],
+    "dependsOn": [],
+    "tests": [
+      "With no jumps left, a press up to 6 steps before landing jumps on landing, by key and touch. A press 7 steps before does nothing.",
+      "That jump reaches the same height as a normal one, leaves two jumps and happens only once.",
+      "It works on normal, moving and crumbling platforms. On a bouncy one, the bounce is unchanged and no jump is used or added.",
+      "Holding the jump key through a landing does not jump again.",
+      "A waiting press is gone after a death, R, picking a level, or opening and closing the menu. Landing on the finish still completes the level.",
+      "A press with jumps left still jumps in the air at once. The bot finishes all four levels."
+    ],
+    "playtest": [
+      "Does landing and jumping again feel more reliable, on a phone and a keyboard?",
+      "Do you ever jump when you meant to stay put, or use two jumps by accident?",
+      "Is a tenth of a second too short to notice, or too long?"
+    ],
+    "signedOff": "0fad0266ce5b8446"
+  },
+  "discussion": [
+    {
+      "from": "dev-lead",
+      "text": "Your main claim is right, and there is no cheaper version worth having. The crumbling platform example is overstated: it holds for about three quarters of a second after you land, so there is usually time to press again. The real gain is that the controls stop ignoring you. My main worry is players who already press twice to be safe, as the second press will now use an air jump. That needs a person to judge, so I have put it in the playtest. Nothing in the proposal needs to change, and I would build it before 003 so best times are set with the final jump."
+    },
+    {
+      "from": "product-manager",
+      "text": "You are right about the crumbling platform, so I removed that example. The problem now says only that the press is lost and the controls can seem to ignore you. I also added your worry about pressing twice to the success check, so Ben looks for jumps used by accident. What the player gets has not changed, and I agree this should be built before 003."
+    },
+    {
+      "from": "dev-lead",
+      "text": "My concerns are met and my verdict stays build. The problem now matches the code, and the success check covers jumps used by accident. I added one build note: landing on the finish must complete the level, not trigger a waiting jump. How often players press too early is still unknown, so Ben's playtest matters most here."
+    }
+  ]
+}

@@ -253,3 +253,118 @@ test('edits in the main folder can be added, but never proposals or private file
   await writeFile(path.join(root, 'server.key'), 'x');
   await assert.rejects(o.add('main-folder', 'Oops'), /private file/);
 });
+
+test('several changes are checked at once, and adding one rechecks the others by itself', async () => {
+  for (const name of ['one', 'two', 'three', 'four']) {
+    const cwd = path.join(root, '.builds', name);
+    run(['worktree', 'add', '-q', '-b', name, cwd]);
+    await mkdir(path.join(cwd, 'public'), { recursive: true });
+    await writeFile(path.join(cwd, 'public', `${name}.txt`), name);
+    if (name === 'four') continue; // unfinished: left alone
+    run(['-C', cwd, 'add', '-A']);
+    run(['-C', cwd, 'commit', '-qm', `Add ${name}`]);
+  }
+  let now = 0;
+  let most = 0;
+  let checks = 0;
+  let open;
+  let gate;
+  const hold = () => { gate = new Promise(r => { open = r; }); };
+  hold();
+  const o = await opened({ check: async () => { checks++; most = Math.max(most, ++now); await gate; now--; return { ok: true }; } });
+  const status = id => o.view().find(v => v.id === id)?.status;
+  await o.checkAll();
+  await assert.rejects(o.check('one'), /already being checked/);
+  open();
+  await o.idle();
+  assert.equal(most, 2);
+  assert.deepEqual(['one', 'two', 'three', 'four'].map(status), ['ready', 'ready', 'ready', undefined]);
+  hold();
+  await o.add('one', 'Add one');
+  await assert.rejects(o.add('two', 'Add two'), /Check these changes first/);
+  open();
+  await o.idle();
+  assert.equal(checks, 5);
+  assert.deepEqual(['two', 'three', 'four'].map(status), ['ready', 'ready', undefined]);
+  assert.equal(await (await fetch(`${o.view().find(v => v.id === 'two').preview}one.txt`)).text(), 'one');
+  o.close();
+});
+
+test('Claude settles a clash in a temporary copy, and a bad result never reaches the work', async () => {
+  const cwd = await copy({ 'public/art.txt': 'mine\n' });
+  run(['-C', cwd, 'add', '-A']);
+  run(['-C', cwd, 'commit', '-qm', 'Art']);
+  await commit({ 'public/art.txt': 'theirs\n' }, 'Clash');
+  const before = run(['rev-parse', 'art']);
+  let answer = async () => {};
+  let seen;
+  let ok = true;
+  const o = await opened({ check: async () => ({ ok, detail: 'broke' }), agent: async task => { seen = task; await answer(task); return { summary: 'Kept both', cost: 0 }; } });
+  const item = () => o.view().find(v => v.id === 'art');
+  const art = () => readFile(path.join(cwd, 'public/art.txt'), 'utf8');
+  const attempt = async () => { await o.fix('art'); await o.idle(); return item(); };
+  await assert.rejects(o.fix('art'), /nothing here/);
+  await o.check('art'); await o.idle();
+  assert.equal(item().canFix, 'clash');
+
+  assert.match((await attempt()).error, /didn.t finish/); // left the markers in
+  answer = async ({ cwd: c }) => { await writeFile(path.join(c, 'public/art.txt'), 'both\n'); await mkdir(path.join(c, 'tools/review'), { recursive: true }); await writeFile(path.join(c, 'tools/review/new.txt'), 'x'); };
+  assert.match((await attempt()).error, /shouldn.t have/);
+  answer = ({ cwd: c }) => writeFile(path.join(c, 'public/art.txt'), 'both\n');
+  answer = (good => async task => { o.stop('art'); await good(task); })(answer);
+  await o.check('art'); await o.idle();
+  assert.match((await attempt()).error, /Stopped/);
+  answer = ({ cwd: c }) => writeFile(path.join(c, 'public/art.txt'), 'both\n');
+  ok = false;
+  assert.match((await attempt()).error, /broke/);
+  assert.equal(run(['rev-parse', 'art']), before);
+  assert.equal(await art(), 'mine\n');
+
+  ok = true;
+  await o.check('art'); await o.idle();
+  assert.equal((await attempt()).status, 'ready', item().error);
+  assert.match(seen.prompt, /- public\/art\.txt/);
+  assert.notEqual(seen.cwd, cwd);
+  assert.equal(item().summary, 'Kept both');
+  assert.equal(await art(), 'both\n');
+  assert.equal(await readFile(path.join(root, 'public/art.txt'), 'utf8'), 'theirs\n');
+  assert.ok(!run(['worktree', 'list']).includes('combine-art'));
+  await o.add('art', 'Art');
+  assert.equal(await readFile(path.join(root, 'public/art.txt'), 'utf8'), 'both\n');
+  o.close();
+});
+
+test('a failed release check can be fixed by Claude, and the old result is dropped once the fix is in', async () => {
+  const { r } = await world({ passes: async cwd => (await readFile(path.join(cwd, 'public/game.js'), 'utf8')) === 'fixed\n' });
+  await r.check([]); await r.idle();
+  assert.equal(r.view().canFix, true);
+  const passes = async ({ cwd }) => ({ ok: (await readFile(path.join(cwd, 'public/game.js'), 'utf8')) === 'fixed\n', detail: 'a test' });
+  const o = await opened({ check: passes, agent: async ({ cwd }) => { await writeFile(path.join(cwd, 'public/game.js'), 'fixed\n'); return { summary: 'Done' }; } });
+  await o.fixGame(r.view().error, () => assert.fail('the tests were really failing'));
+  await o.idle();
+  const [item] = o.view();
+  assert.deepEqual([item.id, item.name, item.status], ['fix-release', 'Fix the failing release check', 'ready'], item.error);
+  assert.equal(await readFile(path.join(root, 'public/game.js'), 'utf8'), 'base\n');
+  await assert.rejects(o.fixGame('x'), /already on the board/);
+  await r.refresh();
+  assert.equal(r.view().status, 'failed');
+  await o.add('fix-release', item.name);
+  await r.refresh();
+  assert.equal(r.view().status, 'idle');
+  await r.check([]); await r.idle();
+  assert.equal(r.view().status, 'checked', r.view().error);
+  o.close(); r.close();
+});
+
+test('if the tests pass after all, Claude is not used and the release is checked again', async () => {
+  let asked = 0;
+  let passed = 0;
+  const o = await opened({ agent: async () => { asked++; return { summary: '' }; } });
+  await o.fixGame('The tests got stuck', () => { passed++; });
+  await o.idle();
+  assert.deepEqual([asked, passed, o.view().length], [0, 1, 0]);
+  await o.fixGame('Again', () => { passed++; });
+  await o.idle();
+  assert.equal(passed, 2);
+  o.close();
+});

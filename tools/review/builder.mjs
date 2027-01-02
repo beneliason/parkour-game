@@ -125,9 +125,13 @@ ${diff.slice(0, 200000)}
   return { approved: verdict === 'APPROVE', notes: summary.replace(/\W*VERDICT:.*$/s, '').trim(), cost };
 }
 
-export async function runTests({ cwd, signal }) {
-  const r = await command('npm', ['test'], { cwd, signal, timeout: 5 * 60 * 1000 });
+export async function runTests({ cwd, signal, timeout = 5 * 60 * 1000 }) {
+  const r = await command('npm', ['test'], { cwd, signal, timeout });
   const failures = r.output.split('\n').filter(l => /^\s*not ok/.test(l) && !/# TODO/.test(l)).map(l => l.trim());
+  if (r.timedOut) {
+    const last = r.output.match(/^(?:ok|not ok) \d+ - .+$/gm)?.at(-1)?.replace(/^(not )?ok \d+ - /, '');
+    return { ok: false, stuck: true, detail: `The tests got stuck and were stopped after ${Math.round(timeout / 60000)} minutes. ${failures.length ? `These had failed:\n${failures.join('\n')}` : 'None had failed.'}${last ? `\nThe last one to finish was “${last}”.` : ''}` };
+  }
   return { ok: r.code === 0, detail: failures.join('\n') || (r.output + r.errors).slice(-1500) };
 }
 
