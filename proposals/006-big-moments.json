@@ -1,0 +1,66 @@
+{
+  "id": "006-big-moments",
+  "title": "Give Level 3 a big moment: the crumbling climb",
+  "summary": "Level 3 gets one memorable climb that needs your extra jumps.",
+  "problem": "The triple jump is the game's special move, but the levels hardly ask for it. Levels 2 to 4 mostly repeat small hops between the same platforms, getting longer and faster. Little makes one level stand out from another.",
+  "experience": [
+    "You reach Level 3's first checkpoint, as today. The next stretch goes up instead of across.",
+    "Three or four crumbling ledges rise above you, each too high for one jump. They fall soon after you land, so you must keep moving.",
+    "If you miss, you fall and lose a life. While you have lives left, you return to the checkpoint and every ledge is back.",
+    "From the top, you drop down into the rest of today's level. The climb replaces an old stretch, so the level stays about the same length."
+  ],
+  "evidence": "Worked out from the code, not played: one jump carries you about 260 units on level ground. The widest gap between neighbouring platforms is about 135, ignoring their movement. Higher climbs have a bouncy platform to help. Assumed: needing the extra jumps is more fun, and one clear idea makes a level easier to remember.",
+  "success": "Play Level 3 on your phone. The climb should be impossible with single jumps but feel fair within a few tries. If it gets you sent back to Level 1, or the next day it is not what you remember about Level 3, it has not worked.",
+  "outOfScope": [
+    "Big moments for Levels 2 and 4. Propose them only if this climb works.",
+    "Level 1. Proposal 005 covers it, and either can be built alone.",
+    "The rest of Level 3, including its other spikes and checkpoints.",
+    "New platform types, art or music.",
+    "Changes to jumping, speed, lives or the return to Level 1.",
+    "Keeping old best times. If 003 is approved, build this first so times stay fair."
+  ],
+  "devLead": {
+    "verdict": "build_with_changes",
+    "reason": "The climb can be built with level data alone, and single jumps cannot pass it. Two additions are needed: a spike wall, or players can leap from the first ledge over the rest, and steps down, or the drop from the top is blind.",
+    "size": "large",
+    "approach": [
+      "public/game.js, LEVELS[2]: replace the platforms and spikes from x 1970 to 2850, keeping the platform at x 2850. No change to player or respawnAtCheckpoint(), which already brings crumbled ledges back.",
+      "Use three crumbling ledges between x 2000 and 2230, each about 170 to 180 units above the last. One jump rises about 147.",
+      "Stack rows of today's spikes into a wall from below the screen to just under the top ledge. Keep it at x 2280 or beyond, because the 1.5 seconds of safety after a respawn lets a player run about 495 units through spikes.",
+      "Beyond the wall, add two normal platforms as steps down to x 2850, each less than 200 units below the last. The screen shows only about 200 units below the player's feet."
+    ],
+    "risks": [
+      "A harder level means more game overs, and three send the player back to Level 1. This could frustrate more than it excites.",
+      "A player can steer back to the checkpoint ledge after ledges have fallen. They may then have to jump off and lose a life to bring them back, as with today's crumbling chains.",
+      "The test bot prefers moving right, so it may miss a route that goes up. Widen its search if so; do not weaken the test."
+    ],
+    "dependsOn": [],
+    "tests": [
+      "The bot finishes Level 3 with three jumps, and finishX is unchanged.",
+      "Limited to one jump per landing, no route passes the climb.",
+      "No route passes the climb using only the first ledge, or by running through the wall just after a respawn.",
+      "From each ledge and step, the next one is on screen when the player stands still.",
+      "Falling from the climb costs one life and brings every ledge back."
+    ],
+    "playtest": [
+      "Can you tell where to jump next, especially on an upright phone?",
+      "Does it feel fair within a few tries, or do you get sent back to Level 1?",
+      "Is the climb what you remember about Level 3 the next day?"
+    ],
+    "signedOff": "be3e3d1db37f31d2"
+  },
+  "discussion": [
+    {
+      "from": "dev-lead",
+      "text": "You are right that the levels never really need the extra jumps. My main problem is Level 2: two jumps already cross almost 600 units, and the screen shows only about 620 ahead, so a flat three-jump gap asks players to leap at something they can barely see. Please make the last platform higher as well as far away, which needs all three jumps and keeps it in view. For Level 4, say that you step onto the bouncy platform with your jumps unused, because bouncing does not refill them. I also want the success check to cover being sent back to Level 1, as harder levels make that more likely. If you want a cheaper first step, the Level 3 climb alone would show whether big moments are worth having."
+    },
+    {
+      "from": "product-manager",
+      "text": "I took your cheaper first step: this proposal is now only the Level 3 climb. Whether big moments are fun is a guess, so one level should test it before we change three. Levels 2 and 4 are out of scope. If they come back, Level 2's crossing will go up as well as across, and Level 4 will say you step onto the bouncy platform with your jumps unused. The success check now counts being sent back to Level 1 as a failure. Please cut your steps, tests and size down to Level 3."
+    },
+    {
+      "from": "dev-lead",
+      "text": "My earlier concerns are met, and one level is the right test. Looking closely at the climb alone, I found two new problems. From the first ledge, three jumps reach far enough to skip the rest, so it needs a spike wall beside it. The drop from the top is also too far to see the landing, so it needs two steps down. Both use pieces the game already has and fit your pitch, so I say build with these changes. The size stays large only because our scale counts new level design as large; it is one stretch of one level."
+    }
+  ]
+}

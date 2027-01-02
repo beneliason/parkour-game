@@ -63,6 +63,13 @@ canvas {
   opacity: 0.8;
 }
 
+/* In a small window the song name would cover the level number */
+@media (max-width: 1000px) {
+  #trackName {
+    display: none;
+  }
+}
+
 /* ─── Touch Controls ─────────────────────────────────────────────────── */
 #touchControls {
   display: none;

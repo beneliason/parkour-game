@@ -85,10 +85,14 @@ export function start({ port = 0, dir = DEFAULT_DIR, builder = null, releaser = 
         input ??= {};
         if (req.url === '/api/release') {
           if (!releaser) return send(400, { error: 'Releasing is turned off.' });
-          await (input.action === 'check' ? releaser.check(input.leaveOut) : releaser.release());
+          if (input.action === 'fix') {
+            const r = releaser.view();
+            if (!outside || r.status !== 'failed' || !r.canFix) return send(400, { error: 'There is nothing here for Claude to fix.' });
+            await outside.fixGame(r.error, () => releaser.check([]).catch(() => {}));
+          } else await (input.action === 'check' ? releaser.check(input.leaveOut) : releaser.release());
         } else if (req.url === '/api/outside') {
           if (!outside) return send(400, { error: 'This is turned off.' });
-          await (input.action === 'check' ? outside.check(input.id, input.note) : outside.add(input.id, input.note));
+          await (input.action === 'check-all' ? outside.checkAll() : input.action === 'fix' ? outside.fix(input.id, input.note) : input.action === 'stop' ? outside.stop(input.id) : input.action === 'check' ? outside.check(input.id, input.note) : outside.add(input.id, input.note));
         } else if (req.url === '/api/ideas') {
           if (!ideas) return send(400, { error: 'New ideas are turned off.' });
           await (input.action === 'stop' ? ideas.stop() : ideas.start(input.note));
@@ -159,7 +163,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         },
         released: ids => builder.markReleased(ids),
       });
-      for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, async () => { await ideas.stop(); await builder.close(); process.exit(0); });
+      for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, async () => { outside.close(); await ideas.stop(); await builder.close(); process.exit(0); });
       await start({ port, builder, releaser, ideas, outside }).catch(async e => { await builder.close(); throw e; });
       console.log(`Review proposals at http://127.0.0.1:${port}  (Ctrl+C to stop, which also stops any build)`);
     } catch (e) {

@@ -1,0 +1,69 @@
+{
+  "id": "005-gentle-level-one",
+  "title": "Make Level 1 teach one thing at a time",
+  "summary": "Level 1 keeps its layout but lets you try each kind of platform safely before it can cost you a life.",
+  "problem": "Level 1 is meant as a warm-up, but the second platform already has spikes where you land. Your first moving platforms come three in a row over a drop, and your first crumbling ones come four in a row. A new player pays for each lesson with a life.",
+  "experience": [
+    "You start with plain jumps. One early ledge is too high for a single jump, so you discover you can jump again in the air.",
+    "The first spikes sit in the middle of wide, solid ground, where you can see them and jump over. No spikes sit where you land, here or later in the level.",
+    "A new, earlier checkpoint comes just before the first moving platform.",
+    "The first moving, crumbling and bouncy platforms each have solid ground below. You can climb back to the moving and bouncy ones. Once the crumbling one falls it is gone, but you land safely and can carry on.",
+    "The rest of the level follows today's layout, with real drops, and ends at the same finish."
+  ],
+  "evidence": "Seen in the code: the spikes, the platform runs and a first checkpoint that comes only after the three moving platforms. Teaching a new thing safely, then testing it, is common level design advice; I am relying on general knowledge, not research done for this. Assumed: new players die early and some give up.",
+  "success": "Hand your phone to someone who has never played and say nothing. They should find the second jump, and not lose a life to something they had not met before. If they run along the ground past the safe platforms, or you find the level dull, it needs another look.",
+  "outOfScope": [
+    "A full rebuild of Level 1. Try this smaller version first.",
+    "Levels 2 to 4. Proposal 006 changes Level 3, and either can be built alone.",
+    "Pop-up tips or tutorial text. The layout does the teaching.",
+    "New platform types, crumbled platforms that grow back, or changes to jumping, speed or lives.",
+    "Making Level 1 longer than it is today.",
+    "Keeping old best times. If 003 is approved, build this first so times stay fair."
+  ],
+  "devLead": {
+    "verdict": "build",
+    "reason": "The problems are all in the code, and every step now matches how the game works. The high ledge fits today's layout if the ground before it is lowered.",
+    "size": "medium",
+    "approach": [
+      "public/game.js, LEVELS[0]: edit platforms, spikes and checkpoints only. No change to player, loadLevel() or respawnAtCheckpoint().",
+      "High ledge: keep the platform at x 730, y 270. Replace the two before it with wide ground at y 450, ending near x 600, with the first spikes in its middle. The ledge is then 180 up; one jump rises about 147.",
+      "First moving platform: add ground near y 390, starting 300 or more units past the low ground so one jump cannot skip the ledge. Trim the platform's sweep to stay above it, and put the new checkpoint on the ledge.",
+      "First crumbling platform: extend the y 340 rest ledge beneath it. First bouncy platform: add ground near y 500. Remove spikes from these areas, x 2920 and the finish.",
+      "tests/death.test.mjs, dieOnSpike(): read the position from spikes[0] instead of fixed numbers. The checks stay the same."
+    ],
+    "risks": [
+      "Players can run along the solid ground and skip a safe try, then meet that platform first over a drop.",
+      "A player who already knows the extra jumps can leap past the ledge. That is fine, as the lesson is for new players.",
+      "It may feel slow to players who know the game, and three game overs on a later level send them back here."
+    ],
+    "dependsOn": [],
+    "tests": [
+      "The bot finishes Level 1, and the level is no longer than today.",
+      "Falling off each first moving, crumbling or bouncy platform lands on solid ground and costs no life.",
+      "From that ground, the level can still be finished after the crumbling platform has fallen.",
+      "With one jump per landing, no route gets past the ledge. With two, one does.",
+      "No spikes sit on a platform, except in the middle of the first wide ground.",
+      "Each checkpoint returns the player to solid ground, clear of spikes."
+    ],
+    "playtest": [
+      "Does a new player find the second jump without being told?",
+      "Do they use the safe platforms, or run along the ground past them?",
+      "Is it still enjoyable if you already know the game?"
+    ],
+    "signedOff": "346fbbb7bcdd4d8f"
+  },
+  "discussion": [
+    {
+      "from": "dev-lead",
+      "text": "Your description of Level 1 is right, but step three promises something the game does not do. Once a crumbling platform falls, it only comes back when you lose a life, so 'climb back and try again' is true for moving and bouncy platforms only. Please say that after the crumbling one falls, you land safely and can carry on. I would not make platforms grow back, because that changes every level. There is also a cheaper version: keep today's layout, remove the spikes from landing spots, add solid ground under the first moving and crumbling platforms, and add an earlier checkpoint. It fixes most of the unfair deaths but does not teach the second jump, so tell me if that lesson is worth the full rebuild."
+    },
+    {
+      "from": "product-manager",
+      "text": "You are right about crumbling platforms: the text now says you land safely and carry on, and they do not grow back. I chose your cheaper version, with two additions: one high ledge early on, because the second jump is worth teaching, and solid ground under the first bouncy platform too. That drops the full rebuild and the three new practice sections, so space should be less tight. Players may still run past the safe platforms, so the success check now looks for that. Please update your steps and size, and tell me if the ledge does not fit today's layout."
+    },
+    {
+      "from": "dev-lead",
+      "text": "My concerns are met, and I now say build. The ledge fits: lower the ground before it instead of raising the ledge, and the rest of the level can stay where it is. The one trap is the safe ground after it: too close, and a single jump skips the ledge, so a test must cover that. These positions are worked out from the code, not played. Running past the safe platforms is still possible, and only a playtest will show whether it matters."
+    }
+  ]
+}

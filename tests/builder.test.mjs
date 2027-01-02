@@ -7,7 +7,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import os from 'node:os';
 import path from 'node:path';
 import { launch } from './harness.mjs';
-import { createBuilder, describe } from '../tools/review/builder.mjs';
+import { createBuilder, describe, runTests } from '../tools/review/builder.mjs';
 import { decide, load, pitchVersion } from '../tools/review/proposals.mjs';
 import { start } from '../tools/review/server.mjs';
 
@@ -150,7 +150,7 @@ test('the page follows a build without reloading', async () => {
   const shows = text => page.waitForFunction(t => document.querySelector('.side').textContent.includes(t), { polling: 50, timeout: 10000 }, text);
   await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: 'load' });
   await page.waitForFunction(() => document.querySelector('#live.on'), { polling: 50, timeout: 10000 });
-  await page.evaluate(() => { window.sameVisit = true; [...document.querySelectorAll('nav button')].find(b => b.textContent.startsWith('Idea 001')).click(); [...document.querySelectorAll('.actions button')].find(b => b.textContent === 'Start building').click(); });
+  await page.evaluate(() => { window.sameVisit = true; [...document.querySelectorAll('.card')].find(b => b.textContent.startsWith('Idea 001')).click(); [...document.querySelectorAll('.actions button')].find(b => b.textContent === 'Start building').click(); });
   await shows('Reading public/game.js');
   task.progress('Changing public/game.js');
   const sent = Date.now();
@@ -175,6 +175,8 @@ test('pressing Approve on the page builds the proposal', async () => {
   const click = label => page.evaluate(t => [...document.querySelectorAll('.actions button')].find(b => b.textContent === t).click(), label);
   const shows = text => page.waitForFunction(t => document.querySelector('.side').textContent.includes(t), { polling: 50, timeout: 10000 }, text);
   await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: 'load' });
+  await page.waitForFunction(() => document.querySelector('.card'), { polling: 50, timeout: 10000 });
+  await page.evaluate(() => [...document.querySelectorAll('.card')].find(b => b.textContent.startsWith('Idea 001')).click());
   await page.waitForFunction(() => document.querySelector('.actions button'), { polling: 50, timeout: 10000 });
   await click('Approve and build');
   await page.waitForFunction(() => document.querySelector('a.play'), { polling: 50, timeout: 10000 });
@@ -185,4 +187,17 @@ test('pressing Approve on the page builds the proposal', async () => {
   await shows('“Idea 002-second” is waiting for your decision');
   assert.equal(await readFile(path.join(root, 'public/index.html'), 'utf8'), 'new');
   assert.deepEqual(page.errors, []);
+});
+
+test('tests that get stuck are reported as stuck, not as failures', async () => {
+  const cwd = await mkdtemp(path.join(os.tmpdir(), 'stuck-'));
+  const script = async text => writeFile(path.join(cwd, 'package.json'), JSON.stringify({ scripts: { test: text } }));
+  const signal = new AbortController().signal;
+  await script("echo 'ok 1 - jumps work'; sleep 20");
+  const stuck = await runTests({ cwd, signal, timeout: 1500 });
+  assert.equal(stuck.stuck, true);
+  assert.match(stuck.detail, /got stuck.*None had failed.*\n.*jumps work/);
+  await script("echo 'ok 1 - jumps work'; echo 'not ok 2 - landing'; exit 1");
+  assert.deepEqual(await runTests({ cwd, signal }), { ok: false, detail: 'not ok 2 - landing' });
+  await rm(cwd, { recursive: true });
 });

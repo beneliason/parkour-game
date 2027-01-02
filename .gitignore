@@ -3,3 +3,4 @@ tests/screenshots/
 .DS_Store
 .builds/
 .env
+*.wav

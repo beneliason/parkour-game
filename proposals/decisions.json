@@ -20,5 +20,29 @@
       "version": "55936c97e5f76ffc",
       "at": "2027-01-01T22:07:09.490Z"
     }
+  ],
+  "005-gentle-level-one": [
+    {
+      "decision": "approved",
+      "note": "",
+      "version": "8030545a6fb5b528",
+      "at": "2027-01-02T02:09:03.718Z"
+    }
+  ],
+  "004-early-jump": [
+    {
+      "decision": "approved",
+      "note": "",
+      "version": "8ebda7431ed8f155",
+      "at": "2027-01-02T02:09:59.222Z"
+    }
+  ],
+  "006-big-moments": [
+    {
+      "decision": "approved",
+      "note": "",
+      "version": "1a47653bc745e54d",
+      "at": "2027-01-02T02:10:27.042Z"
+    }
   ]
 }

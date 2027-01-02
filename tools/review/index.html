@@ -23,26 +23,44 @@
   .scene > div:first-child { padding-bottom: 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; }
   h1 { font-size: 24px; line-height: 1.2; margin: 0; letter-spacing: -.01em; }
   #count { color: var(--muted); font-size: 15px; }
-  #last { color: var(--muted); font-size: 14px; flex-basis: 100%; } #last:empty { display: none; }
+  #last { color: var(--muted); font-size: 14px; } .br { flex-basis: 100%; margin-top: -8px; } #last:empty { display: none; }
   #live { font-size: 14px; color: var(--muted); } #live::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--red); } #live.on::before { background: var(--green); }
   /* The idle frame from the game's own sprite sheet */
   .runner { flex: none; width: 130px; display: flex; justify-content: center; position: relative; padding-bottom: 3px; }
   .runner::after { content: ""; position: absolute; inset: auto 0 0; height: 3px; background: var(--edge); box-shadow: 0 0 12px var(--edge); }
   .runner i { width: 56px; height: 59px; background: url(/runner.png) bottom / auto 62px no-repeat; }
 
-  main { flex: 1; min-height: 0; width: 100%; max-width: 1400px; margin: 0 auto; padding: 16px 24px 20px; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; }
-  nav { overflow-y: auto; padding-top: 2px; }
-  nav h2 { font-size: 14px; font-weight: 600; color: var(--muted); margin: 10px 0 6px; }
-  nav h2:first-child { margin-top: 0; }
-  /* Each proposal is a platform: dark block, glowing top edge in the colour of its status */
-  nav button { --c: var(--edge); display: block; width: 100%; text-align: left; margin-bottom: 8px; padding: 7px 12px 8px; border: 0; border-top: 3px solid var(--c); background: var(--panel); color: inherit; font-size: 15px; font-weight: 600; line-height: 1.3; cursor: pointer; transition: transform .15s, background .15s; }
-  nav button:hover { transform: translateY(-2px); background: #1a1a36; }
-  nav button[aria-current=true] { background: var(--raised); box-shadow: 0 -6px 18px -8px var(--c); }
-  nav small { display: block; margin-top: 4px; font: 14px/1.4 system-ui, sans-serif; color: var(--muted); }
+  main { flex: 1; min-height: 0; width: 100%; max-width: 1400px; margin: 0 auto; padding: 14px 24px 20px; display: flex; flex-direction: column; gap: 10px; }
+  nav { display: flex; gap: 4px; margin-left: 20px; }
+  nav button { min-height: 40px; padding: 6px 14px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 16px; font-weight: 600; cursor: pointer; }
+  nav button:hover { color: var(--text); background: #1a1a36; } nav button[aria-current=page] { color: var(--text); background: var(--raised); }
+  nav b { margin-left: 6px; color: var(--amber); }
+  #crumb { flex: none; display: flex; justify-content: space-between; gap: 16px; } #crumb:empty { display: none; }
+  #crumb button { min-height: 32px; padding: 2px 0; border: 0; background: none; color: #b4bcff; font-size: 15px; font-weight: 600; cursor: pointer; } #crumb button:hover { text-decoration: underline; }
+
+  .board { height: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+  .column { min-height: 0; display: flex; flex-direction: column; }
+  .column h2 { display: flex; justify-content: space-between; font-size: 17px; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); } .column h2 span { color: var(--muted); }
+  .cards { flex: 1; min-height: 0; overflow-y: auto; padding: 3px 2px 0; } .cards > p { color: var(--muted); font-size: 15px; }
+  .card { --c: transparent; display: block; width: 100%; margin-bottom: 10px; padding: 9px 14px 11px; text-align: left; border: 0; border-top: 3px solid var(--c); background: #10101f; color: #cfcfec; font-size: 16px; font-weight: 600; line-height: 1.3; cursor: pointer; transition: transform .15s, background .15s; }
+  .card:hover { background: var(--raised); transform: translateY(-2px); }
+  .card small { display: block; margin-top: 4px; font: 14px/1.4 system-ui, sans-serif; color: var(--muted); }
+  /* Only work that needs Ben is a platform: lit block, glowing top edge, and what to do in words */
+  .card.turn { background: var(--panel); color: var(--text); box-shadow: 0 -6px 18px -10px var(--c); } .card.turn:hover { background: var(--raised); }
+  /* Every card says where it stands. Colour and dot back up the words, never replace them. */
+  .state { --s: #a3a3c2; display: table; margin-top: 7px; padding: 2px 10px 2px 8px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--s) 45%, transparent); background: color-mix(in srgb, var(--s) 12%, transparent); color: var(--s); font: 600 14px/1.45 system-ui, sans-serif; }
+  .state::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--s); vertical-align: 1px; }
+  .card.turn .state { --s: var(--c); } .state.working { --s: var(--cyan); } .state.working::before { animation: pulse 1.6s ease-in-out infinite; }
+  .foot { flex: none; min-height: 44px; margin-top: 10px; border: 1px solid #62628f; border-radius: 8px; background: none; color: var(--text); font-size: 15px; font-weight: 600; cursor: pointer; } .foot:hover { background: var(--raised); }
+  .foot.go { background: var(--green); border-color: var(--green); color: #04241a; } .foot.go:hover { background: #6ee7b7; }
+
+  .shipped { height: 100%; overflow-y: auto; } .shipped > h3 { font-size: 18px; margin: 22px 0 10px; } .shipped .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+  .past { display: block; width: 100%; margin: 0; text-align: left; padding: 10px 14px; border: 0; border-radius: 8px; background: var(--panel); color: inherit; font: 600 16px/1.35 var(--round); }
+  button.past { cursor: pointer; } button.past:hover { background: var(--raised); } .past small { display: block; margin-top: 2px; font: 14px/1.4 system-ui, sans-serif; color: var(--muted); }
   .s-ready { --c: var(--amber) !important; } .s-approved { --c: var(--green) !important; }
   .s-rejected, .s-invalid { --c: var(--red) !important; } .s-changes_requested { --c: var(--cyan) !important; }
 
-  article { min-width: 0; min-height: 0; overflow-wrap: anywhere; }
+  article { flex: 1; min-width: 0; min-height: 0; overflow-wrap: anywhere; }
   .proposal { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 24px; }
   .read { min-height: 0; display: flex; flex-direction: column; }
   article h2 { font-size: 24px; line-height: 1.2; letter-spacing: -.01em; margin: 0 0 4px; text-wrap: balance; }
@@ -89,6 +107,9 @@
   .stages li:not(:last-child)::after { content: ""; position: absolute; left: 7px; top: 14px; bottom: -6px; width: 2px; background: var(--line); }
   .stages .done { color: var(--text); } .stages .done::before { background: var(--green); box-shadow: none; } .stages .done::after { background: var(--green) !important; }
   .stages .now { color: var(--text); } .stages .now::before { background: var(--cyan); box-shadow: none; animation: pulse 1.6s ease-in-out infinite; }
+  .bar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin: 2px 0 8px; }
+  .bar i { height: 6px; border-radius: 3px; background: var(--line); } .bar .done { background: var(--green); } .bar .now { background: var(--cyan); }
+  .journey { margin-bottom: 10px; font-size: 15px; } .journey summary { cursor: pointer; color: var(--muted); }
   .stages small { display: block; font-size: 14px; color: var(--muted); } .stages small:last-child { color: var(--text); }
   .clock { color: var(--cyan); font-variant-numeric: tabular-nums; }
   @keyframes pulse { 50% { box-shadow: 0 0 0 6px #22d3ee33; } }
@@ -108,31 +129,28 @@
   /* Too small to fit without shrinking the text: let the page scroll, with the decision pinned to the bottom on phones */
   @media (max-width: 1000px), (max-height: 600px) {
     body { height: auto; min-height: 100dvh; overflow: visible; }
-    .proposal { height: auto; } .side, nav { overflow: visible; } [role=tabpanel] { overflow: visible; }
-    main { grid-template-columns: 180px minmax(0, 1fr); }
+    .proposal, .board, .shipped { height: auto; } .side, .cards, .shipped, [role=tabpanel] { overflow: visible; }
   }
-  @media (max-width: 1000px) { .proposal { grid-template-columns: 1fr; } .cols, .cols.even { grid-template-columns: 1fr; } .split { columns: 1; } .cols > div + div > h3:first-child { margin-top: 16px; } }
+  @media (max-width: 1000px) { .board { grid-template-columns: 1fr 1fr; } .proposal { grid-template-columns: 1fr; } .cols, .cols.even { grid-template-columns: 1fr; } .split { columns: 1; } .cols > div + div > h3:first-child { margin-top: 16px; } }
   @media (max-width: 760px) {
-    main { display: block; padding: 12px 16px 0; } .scene { padding: 8px 16px 0; } .runner { width: 64px; } h1 { font-size: 20px; }
-    nav { display: flex; gap: 10px; overflow-x: auto; margin-bottom: 14px; } nav h2 { display: none; } nav button { flex: 0 0 200px; margin: 0; }
+    main { padding: 12px 16px 0; } .scene { padding: 8px 16px 0; } .runner { display: none; } h1 { font-size: 20px; }
+    nav { flex-basis: 100%; margin-left: 0; } nav button { min-height: 44px; padding: 6px 10px; } .board { grid-template-columns: 1fr; }
     .side { display: contents; } .side .decision { position: sticky; bottom: 0; z-index: 2; margin: 0 -16px; border-radius: 12px 12px 0 0; border-top: 1px solid var(--line); order: 3; }
     .decision h3 { display: none; } .decision .actions { grid-template-columns: 1fr 1.5fr 1fr; gap: 8px; margin-top: 8px; } .decision .actions button.primary { grid-column: auto; font-size: 15px; }
     .decision textarea { min-height: 44px; height: 44px; } .decision label { margin-bottom: 4px; font-size: 14px; }
   }
-  @media (prefers-reduced-motion: reduce) { .stages .now::before { animation: none; } nav button { transition: none; } nav button:hover { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .stages .now::before, .state.working::before { animation: none; } .card { transition: none; } .card:hover { transform: none; } }
 </style>
 </head>
 <body>
 <header>
   <canvas id="sky" aria-hidden="true"></canvas>
-  <div class="scene"><div><h1>What should we build next?</h1><span id="count"></span><span id="live" role="status"></span><span id="last"></span></div><div class="runner" aria-hidden="true"><i></i></div></div>
+  <div class="scene"><div><h1>Parkour factory</h1><nav id="views" aria-label="Views"></nav><span class="br"></span><span id="live" role="status"></span><span id="count"></span><span id="last"></span></div><div class="runner" aria-hidden="true"><i></i></div></div>
 </header>
-<main><nav id="list" aria-label="Proposals"></nav><article id="detail"></article></main>
+<main><div id="crumb"></div><article id="detail"></article></main>
 <script>
-const GROUPS = [
-  ['ready', 'Ready for you'], ['changes_requested', 'Waiting on the product manager'], ['draft', 'With the dev lead'],
-  ['invalid', 'Broken files'], ['approved', 'Approved'], ['rejected', 'Rejected'],
-];
+// Work moves left to right as its status changes. Once it is released it leaves the board.
+const COLUMNS = [['ideas', 'Ideas', 'No ideas are waiting.'], ['making', 'Build and check', 'Nothing is being built.'], ['test', 'Your test', 'Nothing to test yet.'], ['added', 'Ready to release', 'Everything in your copy is live.']];
 const VERDICT = { build: 'Build it', build_with_changes: 'Build it, with conditions', not_yet: 'Not yet' };
 const DECISION = { approved: 'Approved', changes_requested: 'Changes requested', rejected: 'Rejected' };
 const BUILD = {
@@ -146,7 +164,8 @@ let release = null;
 let ideas = null;
 let outside = [];
 let changing = null; // approved proposal whose decision is being changed
-let selected = null;
+const fromAddress = () => decodeURIComponent(location.hash.slice(1)) || null;
+let selected = fromAddress();
 const notes = {}; // unsent notes, kept while moving between proposals
 
 function el(tag, props = {}, ...children) {
@@ -158,7 +177,124 @@ const para = (title, text) => [el('h3', { textContent: title }), el('p', { textC
 const bullets = (title, lines, tag = 'ul', className = '') => lines.length ? [el('h3', { textContent: title }), el(tag, { className }, ...lines.map(t => el('li', { textContent: t })))] : [];
 const name = p => p.proposal?.title ?? p.id;
 
-function show(id) { selected = id; draw(); $('detail').scrollIntoView({ block: 'nearest' }); }
+// Where a proposal belongs now: [column, status, and for work that needs Ben, its colour]
+function place(p) {
+  const b = p.build;
+  if (p.status === 'invalid') return ['ideas', 'Broken file', 's-invalid'];
+  if (p.status === 'ready') return ['ideas', 'Needs your decision', 's-ready'];
+  if (p.status === 'draft') return ['ideas', 'With the dev lead'];
+  if (p.status === 'changes_requested') return ['ideas', 'Sent back for changes'];
+  if (p.status === 'rejected') return ['closed', 'Rejected'];
+  if (b?.status === 'dropped') return ['closed', 'Dropped'];
+  if (b?.status === 'kept') return b.released ? ['released', 'Live'] : b.combined && !b.combined.ok ? ['added', 'Problem found', 's-rejected'] : ['added', 'Ready to release'];
+  if (b?.status === 'combining') return ['added', BUILD.combining];
+  if (b?.status === 'ready') return ['test', BUILD.ready, 's-approved'];
+  if (b?.status === 'queued' || RUNNING.includes(b?.status)) return ['making', BUILD[b.status]];
+  return ['making', { failed: 'Build failed', stopped: 'Build stopped' }[b?.status] ?? 'Not built yet', b?.status === 'failed' ? 's-rejected' : 's-ready'];
+}
+
+const OWN = {
+  waiting: ['making', 'Waiting to be checked'], checking: ['making', 'Running every test'], fixing: ['making', 'Claude is fixing it'], ready: ['test', BUILD.ready, 's-approved'], failed: ['making', 'Check failed', 's-rejected'],
+};
+
+function entries() {
+  const going = release?.status === 'running' ? release.changes.filter(c => !release.leaveOut?.includes(c.sha)) : [];
+  const sending = c => c && going.includes(c);
+  return [
+    ...items.map(p => {
+      const [column, status, colour] = place(p);
+      const b = RUNNING.includes(p.build?.status) ? p.build : null;
+      const out = column === 'added' && sending(going.find(c => c.proposal === p.id));
+      return { id: p.id, title: name(p), column, status: out ? 'Being released' : status, colour, working: out || !!b, since: b?.startedAt,
+        about: b ? b.activity?.at(-1)?.text : p.status === 'ready' ? `${p.proposal.devLead.size[0].toUpperCase()}${p.proposal.devLead.size.slice(1)} build` : '' };
+    }),
+    ...outside.map(o => {
+      const [column, state, colour] = OWN[o.status] ?? ['making', 'Not checked yet', 's-ready'];
+      const status = o.status === 'failed' && o.canFix ? { clash: 'Clashes with newer work', tests: 'Tests failed' }[o.canFix] : state;
+      return { id: `own:${o.id}`, title: o.name, column, status, colour, working: ['checking', 'fixing'].includes(o.status), since: o.startedAt, about: o.status === 'fixing' ? o.activity : o.branch ? `Your change, from ${o.branch}` : 'Your change, from your main folder' };
+    }),
+    // Fixes and Ben's own changes that are already in the game have no page of their own
+    ...(release?.changes ?? []).filter(c => c.game && c.optional && !items.some(p => p.id === c.proposal)).map(c => ({ id: 'release', title: c.title, column: 'added', status: sending(c) ? 'Being released' : 'Ready to release', working: sending(c) })),
+  ].sort((a, b) => !!b.colour - !!a.colour);
+}
+
+function card(e) {
+  const state = el('span', { className: `state ${e.working ? 'working' : ''}` }, e.status);
+  if (e.working && e.since) {
+    const clock = el('span', { className: 'clock', textContent: elapsed(e.since) });
+    clock.dataset.since = e.since;
+    state.append(' ', clock);
+  }
+  return el('button', { type: 'button', className: `card ${e.colour ? `turn ${e.colour}` : ''}`, onclick: () => show(e.id) }, e.title, state, e.about ? el('small', { textContent: e.about }) : null);
+}
+
+function board(all) {
+  const revise = items.filter(p => p.status === 'changes_requested').length;
+  const unchecked = outside.filter(o => o.branch && !o.unsaved && !o.status).length;
+  const foot = {
+    making: unchecked > 1 && [`Check all ${unchecked}`, null, '', checkAll],
+    ideas: ideas && [ideas.status === 'running' ? 'New ideas are being written…' : ideas.status === 'failed' ? 'Getting ideas failed: see why' : revise ? `Revise ${revise} sent back` : 'Get new ideas', 'ideas'],
+    added: release && (release.status === 'running' ? ['Releasing: watch it', 'release'] : release.status === 'checking' ? ['Checking a version…', 'release'] : release.status === 'failed' ? ['The release needs you', 'release', 'go'] : release.waiting ? ['Choose and release', 'release', 'go'] : null),
+  };
+  return el('div', { className: 'board' }, ...COLUMNS.map(([column, title, empty]) => {
+    const some = all.filter(e => e.column === column);
+    const cards = some.map(card);
+    const f = foot[column];
+    return el('section', { className: 'column' }, el('h2', {}, title, el('span', { textContent: some.length || '' })),
+      el('div', { className: 'cards' }, ...(cards.length ? cards : [el('p', { textContent: empty })])),
+      f ? el('button', { type: 'button', className: `foot ${f[2] ?? ''}`, textContent: f[0], onclick: e => (f[3] ? f[3](e.target) : show(f[1])) }) : null);
+  }));
+}
+
+async function checkAll(button) {
+  button.disabled = true;
+  try {
+    const res = await fetch('/api/outside', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'check-all' }) });
+    const reply = await res.json();
+    if (!res.ok) throw new Error(reply.error);
+    receive(reply, true);
+  } catch (e) { button.disabled = false; button.textContent = e instanceof TypeError ? 'Can’t reach the review server' : e.message; }
+}
+
+const past = (title, p) => (p ? el('button', { type: 'button', className: 'past', onclick: () => show(p.id) }, title, el('small', { textContent: p.proposal?.summary ?? '' })) : el('div', { className: 'past', textContent: title }));
+
+// Everything players have, newest release first
+function releasedPage() {
+  const history = release?.history ?? [];
+  const live = items.filter(p => p.build?.released);
+  const other = live.filter(p => !history.some(h => h.names.includes(name(p))));
+  const group = (title, cards) => [el('h3', { textContent: title }), el('div', { className: 'grid' }, ...cards)];
+  return el('div', { className: 'shipped' }, el('h2', { textContent: 'Released' }),
+    el('p', { className: 'lead' }, history.length || live.length ? 'Everything players have, newest release first. ' : 'Nothing has been released yet.',
+      history.length && release.site ? el('a', { className: 'link', href: release.site, target: '_blank', rel: 'noopener', textContent: 'Open the live game' }) : null),
+    ...history.flatMap(h => group(new Date(h.at).toLocaleString([], { dateStyle: 'long', timeStyle: 'short' }), h.names.map(n => past(n, live.find(p => name(p) === n))))),
+    ...(other.length ? group('Other live features', other.map(p => past(name(p), p))) : []));
+}
+
+// The address holds the view, so Back and reload work
+const VIEWS = ['release', 'released', 'ideas'];
+function show(id) {
+  if (id !== selected) history.pushState(null, '', id ? `#${encodeURIComponent(id)}` : location.pathname);
+  selected = id;
+  draw();
+  scrollTo(0, 0);
+}
+addEventListener('popstate', () => { selected = fromAddress(); draw(); });
+
+function drawFrame(all) {
+  const ready = all.filter(e => e.column === 'added').length;
+  const at = { release: 'release', released: 'released' }[selected] ?? (all.find(e => e.id === selected)?.column === 'released' ? 'released' : null);
+  $('views').replaceChildren(...[[null, 'Board'], ['release', 'Next release', ready], ['released', 'Released']].map(([id, title, n]) => {
+    const b = el('button', { type: 'button', onclick: () => show(id) }, title, n ? el('b', { textContent: n }) : null);
+    if (id === at) b.setAttribute('aria-current', 'page');
+    return b;
+  }));
+  const inside = selected && !['release', 'released'].includes(selected);
+  const next = all.find(e => e.colour && e.id !== selected);
+  $('crumb').replaceChildren(...(inside ? [
+    el('button', { type: 'button', textContent: at === 'released' ? '← Released' : '← Board', onclick: () => show(at) }),
+    ...(next ? [el('button', { type: 'button', textContent: `Next for you: ${next.title} →`, onclick: () => show(next.id) })] : [])] : []));
+}
 
 const ago = at => {
   const m = Math.floor((Date.now() - new Date(at)) / 60000);
@@ -186,47 +322,26 @@ function drawLast() {
 }
 
 function draw() {
-  const ready = items.filter(p => p.status === 'ready').length;
+  const all = entries();
+  const yours = all.filter(e => e.colour).length;
   const play = items.filter(p => p.build?.status === 'ready').length;
   const active = items.find(p => RUNNING.includes(p.build?.status));
   document.title = play ? '▶ Ready to test' : active ? `${BUILD[active.build.status]}…` : 'Proposal review';
   drawLast();
-  $('count').textContent = release?.status === 'running' ? `Releasing: ${release.steps[release.step]}` : active ? `${BUILD[active.build.status]}: ${name(active)}` : play ? `${play} ready for you to test` : ready ? `${ready} waiting for your decision` : release?.status === 'failed' ? 'The release needs you' : release?.waiting ? 'Ready to release when you are' : 'Nothing is waiting for you';
-  if (!items.some(p => p.id === selected) && !pageFor(selected)) {
-    selected = GROUPS.flatMap(([s]) => items.filter(p => p.status === s))[0]?.id ?? null;
-  }
-  $('list').replaceChildren(...GROUPS.flatMap(([status, title]) => {
-    const group = items.filter(p => p.status === status);
-    return group.length ? [el('h2', { textContent: title }), ...group.map(p => {
-      const d = p.proposal?.devLead;
-      const b = el('button', { type: 'button', onclick: () => show(p.id) }, name(p), el('small', { textContent: p.build ? (p.build.released ? 'Live' : BUILD[p.build.status]) : d ? `${d.size[0].toUpperCase()}${d.size.slice(1)} · Dev lead: ${VERDICT[d.verdict].toLowerCase()}` : '' }));
-      b.className = `s-${p.status}`;
-      b.setAttribute('aria-current', p.id === selected);
-      return b;
-    })] : [];
-  }));
-  const extra = (id, title, small, status) => {
-    const b = el('button', { type: 'button', className: status, onclick: () => show(id) }, title, el('small', { textContent: small }));
-    b.setAttribute('aria-current', id === selected);
-    return b;
-  };
-  if (outside.length) $('list').append(el('h2', { textContent: 'Your own changes' }), ...outside.map(o => extra(`own:${o.id}`, o.name, { checking: 'Checking…', ready: 'Ready for you to test', failed: 'Needs you' }[o.status] ?? 'Not in the game yet', o.status === 'failed' ? 's-rejected' : 's-ready')));
-  if (release) {
-    const small = { running: `${release.steps[release.step]}…`, checking: 'Checking a version…', checked: 'Checked and ready', failed: 'Needs you' }[release.status] ?? (release.waiting ? 'Changes ready to release' : 'Everything is live');
-    $('list').append(el('h2', { textContent: 'Release and ideas' }), extra('release', 'Choose and release', small, release.status === 'failed' ? 's-rejected' : release.waiting ? 's-ready' : 's-approved'));
-  }
-  if (ideas) {
-    const small = { running: `${ideas.steps[ideas.step]}…`, failed: 'Something went wrong' }[ideas.status] ?? 'Ask for more';
-    $('list').append(extra('ideas', 'Get new ideas', small, ideas.status === 'running' ? 's-changes_requested' : ''));
-  }
-  const page = pageFor(selected);
+  const turn = yours ? `${yours} ${yours === 1 ? 'needs' : 'need'} you` : '';
+  const now = release?.status === 'running' ? `Releasing: ${release.steps[release.step]}` : active ? `${BUILD[active.build.status]}: ${name(active)}` : '';
+  $('count').textContent = [now, turn].filter(Boolean).join(' · ') || (release?.status === 'failed' ? 'The release needs you' : release?.waiting ? 'Ready to release when you are' : 'Nothing is waiting for you');
+  if (selected && !items.some(p => p.id === selected) && !pageFor(selected)) { selected = null; history.replaceState(null, '', location.pathname); }
+  drawFrame(all);
+  const page = selected ? pageFor(selected) : board(all);
   if (page) { $('detail').replaceChildren(page); return; }
   const item = items.find(p => p.id === selected);
-  $('detail').replaceChildren(...(item ? detail(item) : [el('h2', { textContent: 'No proposals yet' }), el('p', { textContent: 'Choose “Get new ideas” to start.' })]));
+  $('detail').replaceChildren(...detail(item));
 }
 
 // The two steps that are about the whole game rather than one proposal
 const PAGES = {
+  released: () => releasedPage(),
   release: () => release && releasePage(),
   ideas: () => ideas && ideasPage(),
 };
@@ -250,8 +365,7 @@ function steps(run, finished) {
   }));
 }
 
-function actionButton(label, url, body, sure, className = 'primary') {
-  const message = el('p', { id: 'message' });
+function actionButton(label, url, body, sure, className = 'primary', message = el('p', { id: 'message' })) {
   message.setAttribute('role', 'status');
   return [el('div', { className: 'actions' }, el('button', { type: 'button', className, textContent: label, onclick: () => {
     if (!sure || confirm(sure)) send(url, { ...body, note: $('note')?.value ?? '' }, message, () => { delete notes[selected]; leaveOut = null; });
@@ -291,7 +405,6 @@ function releasePage() {
     ['Choose changes', () => el('div', {}, ...(choices.length ? choices.map(c => changeRow(c, out, busy || retry)) : [el('p', { textContent: 'There are no new features or fixes since the last release.' })]))],
     ['Always included', () => el('div', {}, el('p', { textContent: 'These hold the game and its checks together, so they can’t be left out.' }), ...r.changes.filter(c => !c.optional).map(c => changeRow(c, [], true)))],
     ['How it works', () => el('div', {}, ...bullets('From choice to live', ['You choose the changes.', 'The page puts that exact version together and runs every test on it.', 'You play it, then press Release.', 'It’s published to your public GitHub repository and tested again there.', 'It goes live on Railway, and the page checks the live site.'], 'ol', 'steps'), el('p', { textContent: 'Anything you leave out stays in your copy of the game and waits here for next time.' }))],
-    ['Past releases', () => el('div', {}, ...(r.history.length ? r.history.flatMap(h => bullets(new Date(h.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }), h.names)) : [el('p', { textContent: 'Nothing has been released from here yet.' })]))],
   ];
   const verdict = going ? ['Releasing now', 'b-building'] : r.status === 'checking' ? ['Checking this version', 'b-building']
     : r.status === 'failed' && (retry || sameSet(out, saved)) ? [retry ? 'Release stopped' : 'This version can’t go out', 'b-failed']
@@ -307,9 +420,24 @@ function releasePage() {
   if (!r.ready) side.push(el('p', { className: 'notice', textContent: 'Railway isn’t set up for this game yet. Ask Claude to set it up.' }));
   else if (retry) side.push(...actionButton('Try again', '/api/release', { action: 'release' }));
   else if (checked) side.push(el('p', { textContent: 'Every test passed on this exact version.' }), link(r.preview, 'Open this version to test', 'play'), ...actionButton('Release to players', '/api/release', { action: 'release' }, sure));
-  else if (r.waiting && !busy) side.push(...actionButton('Check this version', '/api/release', { action: 'check', leaveOut: out }));
+  else if (r.waiting && !busy) {
+    const failed = verdict[1] === 'b-failed';
+    const fixing = outside.find(o => o.id === 'fix-release');
+    if (failed && r.canFix && fixing) {
+      side.push(el('p', { textContent: fixing.status === 'ready' ? 'Claude has a fix ready for you to test.' : fixing.status === 'failed' ? 'Claude couldn’t finish the fix.' : 'Claude is working on a fix.' }),
+        el('div', { className: 'actions' }, el('button', { type: 'button', className: 'primary', textContent: 'See the fix', onclick: () => show('own:fix-release') })));
+    } else {
+      const check = first => actionButton(failed ? 'Check again' : 'Check this version', '/api/release', { action: 'check', leaveOut: out }, null, first ? 'primary' : '', message);
+      const message = el('p', { id: 'message' });
+      const fix = failed && r.canFix ? actionButton('Let Claude fix it', '/api/release', { action: 'fix' }, null, r.stuck ? '' : 'primary', message) : null;
+      if (!failed) side.push(el('p', { textContent: 'When it passes, you can open and play this exact version here.' }));
+      if (fix) side.push(el('p', { textContent: 'Claude works in a separate copy, and you play the fix before it joins the game.' }));
+      // Getting stuck is often a one-off, so trying again comes first
+      side.push(...(fix ? (r.stuck ? [check(true)[0], fix[0]] : [fix[0], check(false)[0]]) : [check(true)[0]]), message);
+    }
+  }
   if (r.site && r.history.length && !busy) side.push(el('p', {}, link(r.site, 'Open the live game', 'link')));
-  return layout('Release', r.waiting ? 'Tick what should go to players. Anything you untick waits for a later release.' : 'Players have the latest version.', tabView(tabs), side);
+  return layout('Next release', r.waiting ? 'Tick what should go to players. Anything you untick waits for a later release.' : 'Players have the latest version.', tabView(tabs), side);
 }
 
 // Work done by hand, or in another Claude session
@@ -321,14 +449,18 @@ function ownPage(o) {
   const label = [el('label', { htmlFor: 'note', textContent: 'Name for the release list' }), field];
   const act = (text, action, className) => actionButton(text, '/api/outside', { action, id: o.id }, null, className);
   const side = {
+    waiting: [el('p', { className: 'verdict b-building', textContent: 'Waiting to be checked' }), el('p', { textContent: 'Two changes are checked at a time. This one starts by itself.' })],
     checking: [el('p', { className: 'verdict b-building', textContent: 'Checking' }), el('p', { textContent: 'Combining it with the latest game and running every test.' })],
+    fixing: [el('p', { className: 'verdict b-building', textContent: 'Claude is fixing it' }), el('p', { className: 'status', textContent: `${o.activity}…` }), el('p', { textContent: 'This happens in a temporary copy. Yours changes only if every test passes.' }), ...act('Stop', 'stop', '')],
     ready: [el('p', { className: 'verdict b-ready', textContent: 'Ready for you to test' }), el('p', { textContent: 'It works with the latest game, and every test passed.' }),
       el('a', { className: 'play', href: o.preview, target: '_blank', textContent: 'Open the game to test' }), ...label, ...act('Approve: add to the game', 'add')],
   }[o.status] ?? [
     el('p', { className: `verdict ${o.status === 'failed' ? 'b-failed' : 'b-building'}`, textContent: o.status === 'failed' ? 'There’s a problem' : 'Not in the game yet' }),
     ...(o.status === 'failed' ? [el('p', { className: 'status', textContent: o.error })] : []),
-    ...(o.branch ? [...(o.unsaved ? label : []), ...act('Check it', 'check')] : [...label, ...act('Test and add', 'add')])];
+    ...(o.canFix && o.branch ? [el('p', { textContent: 'You’ll play the result before it joins the game.' }), ...(o.unsaved ? label : []), ...act(o.canFix === 'clash' ? 'Let Claude combine them' : 'Let Claude fix it', 'fix')]
+      : o.branch ? [...(o.unsaved ? label : []), ...act(o.status === 'failed' ? 'Check it again' : 'Check it', 'check')] : [...label, ...act('Test and add', 'add')])];
   return layout(o.name, o.branch ? `Found in a separate working copy, on the branch ${o.branch}.` : 'Found in your main folder, not saved to the game’s history yet.', [
+    ...(o.summary ? [el('h3', { textContent: 'What Claude did' }), ...o.summary.split(/\n+/).filter(Boolean).map(t => el('p', { textContent: t.replace(/\*\*|^#+ /g, '') }))] : []),
     ...bullets('Files changed', o.files),
     el('p', { textContent: game ? 'This changes the game players see.' : 'This doesn’t change the game itself.' }),
   ], side);
@@ -337,10 +469,12 @@ function ownPage(o) {
 function ideasPage() {
   const going = ideas.status === 'running';
   const revising = items.filter(p => p.status === 'changes_requested');
+  const closed = items.filter(p => place(p)[0] === 'closed');
   const note = el('textarea', { id: 'note', value: notes.ideas ?? '', oninput: () => { notes.ideas = note.value; } });
   return layout('Get new ideas', revising.length ? 'They’ll revise the proposals you sent back before adding anything new.' : 'The product manager writes two proposals, and the dev lead challenges them before you see them.', [
     ...bullets('Waiting to be revised', revising.map(name)),
-    ...bullets('What happens', ['The product manager looks at the game, your goals in PRODUCT.md and your past decisions.', 'The dev lead checks each idea against the real code.', 'The product manager answers, and the dev lead has the final word.', 'The proposals appear under “Ready for you”. Nothing is built until you approve.'], 'ol', 'steps'),
+    ...bullets('What happens', ['The product manager looks at the game, your goals in PRODUCT.md and your past decisions.', 'The dev lead checks each idea against the real code.', 'The product manager answers, and the dev lead has the final word.', 'The proposals appear on the board under “Ideas”. Nothing is built until you approve.'], 'ol', 'steps'),
+    ...(closed.length ? [el('h3', { textContent: 'Not going ahead' }), ...closed.map(p => past(name(p), p))] : []),
   ], [
     el('p', { className: `verdict ${going ? 'b-building' : ideas.status === 'failed' ? 'b-failed' : 'b-ready'}`, textContent: going ? 'Working on it' : ideas.status === 'failed' ? 'They couldn’t finish' : ideas.status === 'done' ? 'New proposals are ready' : 'Ready when you are' }),
     steps(ideas, ideas.status === 'done'),
@@ -430,15 +564,24 @@ function form(item) {
 const RUNNING = ['building', 'checking', 'reviewing', 'combining'];
 const elapsed = since => { const s = Math.max(0, Math.round((Date.now() - new Date(since)) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
+let journeyOpen = false;
 function stages(b) {
   const now = { building: 1, checking: 2, reviewing: 3, ready: 4, combining: 6, kept: b.released ? 8 : b.combined && !b.combined.ok ? 6 : 7 }[b.status];
   const clock = el('span', { className: 'clock', textContent: elapsed(b.startedAt) });
   clock.dataset.since = b.startedAt;
-  return el('ol', { className: 'stages' }, ...['You approved the idea', b.round > 1 ? 'Build (changes from review)' : 'Build', 'Automated tests', 'Dev lead review', 'You test and approve', 'Added to your local copy', 'Whole game tested', 'Released to players'].map((title, i) => {
+  const titles = ['You approved the idea', b.round > 1 ? 'Build (changes from review)' : 'Build', 'Automated tests', 'Dev lead review', 'You test and approve', 'Added to your local copy', 'Whole game tested', 'Released to players'];
+  const list = el('ol', { className: 'stages' }, ...titles.map((title, i) => {
     const li = el('li', { className: i < now ? 'done' : i === now ? 'now' : '' }, el('b', { textContent: title }));
     if (i === now) { li.setAttribute('aria-current', 'step'); if (RUNNING.includes(b.status)) li.append(' ', clock, ...b.activity.slice(-3).map(a => el('small', { textContent: a.text }))); }
     return li;
   }));
+  if (RUNNING.includes(b.status)) return list;
+  // Nothing is moving, so one line is enough. The full list is a click away.
+  const bar = el('div', { className: 'bar' }, ...titles.map((_, i) => el('i', { className: i < now ? 'done' : i === now ? 'now' : '' })));
+  bar.setAttribute('aria-hidden', 'true');
+  const more = el('details', { className: 'journey', open: journeyOpen, ontoggle: () => { journeyOpen = more.open; } },
+    el('summary', { textContent: now < titles.length ? `Step ${now + 1} of ${titles.length}: ${titles[now].toLowerCase()}` : `All ${titles.length} steps done` }), list);
+  return el('div', {}, bar, more);
 }
 
 // After a feature is added: what the factory does now, and what you can do
@@ -545,17 +688,19 @@ async function decide(item, decision, note, message) {
 // A progress update must not lose your scroll position or keyboard focus
 function drawProgress() {
   const panel = $('panel');
-  const place = panel?.scrollTop;
+  const top = panel?.scrollTop;
+  const scrolled = [...document.querySelectorAll('.cards, .shipped')].map(e => e.scrollTop);
   const old = document.activeElement;
-  const focused = old?.closest?.('.side, nav, [role=tablist]') ? old.textContent : null;
+  const focused = old?.closest?.('main, nav') ? old.textContent : null;
   const cursor = old?.id === 'note' && old.isConnected ? [old.selectionStart, old.selectionEnd] : null;
   const message = $('message')?.textContent;
   const messageClass = $('message')?.className;
   draw();
+  document.querySelectorAll('.cards, .shipped').forEach((e, i) => { e.scrollTop = scrolled[i] ?? 0; });
   if (message && $('message')) { $('message').textContent = message; $('message').className = messageClass; }
   if (cursor && $('note')) { $('note').focus(); $('note').setSelectionRange(...cursor); return; }
-  if ($('panel')) $('panel').scrollTop = place;
-  if (focused) [...document.querySelectorAll('.side button, .side a, nav button, [role=tab]')].find(e => e.textContent === focused)?.focus();
+  if ($('panel')) $('panel').scrollTop = top;
+  if (focused) [...document.querySelectorAll('main button, main a, nav button')].find(e => e.textContent === focused)?.focus();
 }
 
 let lastBody = '';
@@ -566,7 +711,7 @@ function receive(body, force) {
   ({ release, ideas, outside } = body);
   body = body.items;
   const finished = body.find(p => p.build?.status === 'ready' && items.find(q => q.id === p.id)?.build?.status !== 'ready');
-  if (finished && (finished.id === selected || force)) { selected = finished.id; openTab = 'What was built'; }
+  if (finished?.id === selected) openTab = 'What was built';
   items = body;
   force ? draw() : drawProgress();
 }

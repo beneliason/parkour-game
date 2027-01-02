@@ -46,7 +46,10 @@ export async function launch() {
       return page;
     },
     async close() {
+      const chrome = browser.process();
       await browser.close();
+      // Helpers that Chrome leaves running can hold its output open, which would keep this test file from ending
+      for (const pipe of chrome.stdio) pipe?.destroy();
       server.close();
     },
   };

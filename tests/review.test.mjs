@@ -84,7 +84,7 @@ test('a revision waits for the dev lead before Ben can decide', async () => {
 
 test('the page shows a proposal and records a decision', async () => {
   const page = await browser.open();
-  await page.goto(base, { waitUntil: 'load' });
+  await page.goto(`${base}/#${ID}`, { waitUntil: 'load' });
   await page.waitForFunction(() => document.querySelector('#live.on') && document.querySelector('article h2'), { polling: 50, timeout: 10000 });
   assert.match(await page.$eval('article h2', e => e.textContent), /^Test idea <img/);
   assert.equal(await page.evaluate(() => window.hacked), undefined);
@@ -102,7 +102,7 @@ test('the page shows a proposal and records a decision', async () => {
 
 test('an edited proposal appears at once, without losing a half-written note', async () => {
   const page = await browser.open();
-  await page.goto(base, { waitUntil: 'load' });
+  await page.goto(`${base}/#${ID}`, { waitUntil: 'load' });
   await page.waitForFunction(() => document.querySelector('#live.on') && document.querySelector('#note'), { polling: 50, timeout: 10000 });
   await page.type('#note', 'Half a thou');
   const changed = { ...proposal, summary: 'Edited by an agent' };
@@ -110,4 +110,50 @@ test('an edited proposal appears at once, without losing a half-written note', a
   await page.waitForFunction(() => document.querySelector('.lead').textContent === 'Edited by an agent', { polling: 50, timeout: 5000 });
   await page.keyboard.type('ght');
   assert.equal(await page.$eval('#note', e => e.value), 'Half a thought');
+});
+
+test('work moves across the board as its status changes, then into Released', async () => {
+  const page = await browser.open();
+  await page.setViewport({ width: 1280, height: 720 });
+  await page.goto(base, { waitUntil: 'load' });
+  await page.waitForFunction(() => document.querySelector('#live.on') && document.querySelector('.card'), { polling: 50, timeout: 10000 });
+  const columns = () => page.$$eval('.column', all => all.map(c => [...c.querySelectorAll('.card')].map(e => e.firstChild.textContent)));
+  await page.evaluate(() => {
+    window.like = (id, status, build) => ({ ...items[0], id, status, build: build && { activity: [], startedAt: new Date().toISOString(), ...build }, proposal: { ...items[0].proposal, title: id } });
+    window.set = (...some) => { items = some; draw(); };
+    outside = [{ id: 'art', name: 'Art', branch: 'art', files: [], unsaved: false }];
+    release = { status: 'idle', steps: [], changes: [{ sha: 'a', title: 'A fix', game: true, optional: true, details: [], files: [] }], history: [{ at: new Date().toISOString(), names: ['Old', 'Old fix'] }], waiting: true, ready: true };
+    ideas = { status: 'idle', steps: [] };
+    set(like('Revise', 'changes_requested'), like('Decide', 'ready'), like('Refused', 'rejected'), like('Play', 'approved', { status: 'ready' }),
+      like('Added', 'approved', { status: 'kept' }), like('Old', 'approved', { status: 'kept', released: true }));
+  });
+  assert.deepEqual(await columns(), [['Decide', 'Revise'], ['Art'], ['Play'], ['Added', 'A fix']]);
+  assert.deepEqual(await page.$$eval('.card.turn', all => all.map(e => e.firstChild.textContent)), ['Decide', 'Art', 'Play']);
+  assert.equal(await page.$eval('#count', e => e.textContent), '3 need you');
+  const states = () => page.$$eval('.card', all => Object.fromEntries(all.map(e => [e.firstChild.textContent, e.querySelector('.state').textContent])));
+  assert.deepEqual(await states(), { Decide: 'Needs your decision', Revise: 'Sent back for changes', Art: 'Not checked yet', Play: 'Ready for you to test', Added: 'Ready to release', 'A fix': 'Ready to release' });
+  await page.evaluate(() => set(like('Move', 'approved', { status: 'building', activity: [{ text: 'Changing public/game.js' }] })));
+  assert.match((await states()).Move, /^Building now \d+:\d\d$/);
+  assert.match(await page.$$eval('.card', all => all.find(e => e.textContent.startsWith('Move')).querySelector('small').textContent), /Changing public/);
+  const move = async build => { await page.evaluate(b => set(like('Move', 'approved', b)), build); return (await columns()).findIndex(c => c.includes('Move')); };
+  assert.equal(await move({ status: 'building' }), 1);
+  assert.equal(await move({ status: 'failed' }), 1);
+  assert.equal(await move({ status: 'ready' }), 2);
+  assert.equal(await move({ status: 'kept' }), 3);
+  assert.equal(await move({ status: 'kept', released: true }), -1);
+  // However much there is, nothing is pushed off the screen
+  await page.evaluate(() => set(...Array.from({ length: 30 }, (_, i) => like(`Many ${i}`, 'approved', { status: 'kept' })), like('Old', 'approved', { status: 'kept', released: true })));
+  assert.ok(await page.$$eval('.foot', all => all.length === 2 && all.every(e => e.getBoundingClientRect().bottom <= innerHeight)), 'the buttons stay on screen');
+  // Released has its own view, holding fixes as well as features, and Back returns from an item
+  const click = (where, label) => page.evaluate((w, t) => [...document.querySelectorAll(w)].find(b => b.firstChild.textContent === t).click(), where, label);
+  await click('nav button', 'Released');
+  assert.deepEqual(await page.$$eval('.past', all => all.map(e => e.firstChild.textContent)), ['Old', 'Old fix']);
+  await click('.past', 'Old');
+  assert.equal(await page.$eval('article h2', e => e.textContent), 'Old');
+  assert.match(await page.$eval('.side', e => e.textContent), /All 8 steps done/);
+  await page.evaluate(() => history.back());
+  await page.waitForFunction(() => document.querySelector('.shipped'), { polling: 50, timeout: 5000 });
+  await click('nav button', 'Board');
+  assert.equal((await columns()).length, 4);
+  assert.deepEqual(page.errors, []);
 });
